@@ -1,0 +1,62 @@
+# ============================================================
+# CobraZap · ecossistema completo (doc 04)
+# Uso: ./scripts/gen-jwt-keys.sh && docker compose up --build
+# ============================================================
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cobrazap
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cobrazap-local-dev}
+      POSTGRES_DB: cobrazap
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cobrazap -d cobrazap"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "127.0.0.1:5432:5432" # exposto só no host, p/ inspeção local
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/cobrazap
+      DB_USER: cobrazap
+      DB_PASSWORD: ${DB_PASSWORD:-cobrazap-local-dev}
+      REDIS_URL: redis://redis:6379
+      JWT_PUBLIC_KEY_LOCATION: /secrets/jwt/publicKey.pem
+      JWT_PRIVATE_KEY_LOCATION: /secrets/jwt/privateKey.pem
+    volumes:
+      - ./docker/secrets/jwt:/secrets/jwt:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/q/health/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,13 @@
+# build
+backend/target/
+frontend/node_modules/
+frontend/dist/
+
+# segredos locais (Docker Compose)
+docker/secrets/
+.env
+
+# IDE / SO
+.idea/
+*.iml
+.DS_Store

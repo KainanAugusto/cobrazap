@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, ApiError } from '../api'
+
+type Payer = {
+  id: string
+  name: string
+  phone_e164: string
+  email: string | null
+  notes: string | null
+}
+
+const inputCls =
+  'rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
+
+export default function PayersPage() {
+  const [payers, setPayers] = useState<Payer[]>([])
+  const [q, setQ] = useState('')
+  const [form, setForm] = useState({ name: '', phone: '', email: '' })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(() => {
+    api<Payer[]>(`/payers?q=${encodeURIComponent(q)}`).then(setPayers).catch(() => setPayers([]))
+  }, [q])
+
+  useEffect(load, [load])
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await api('/payers', { method: 'POST', body: JSON.stringify({ ...form, email: form.email || null }) })
+      setForm({ name: '', phone: '', email: '' })
+      load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Erro ao salvar.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-gray-800">Pagadores</h2>
+        <input className={inputCls} placeholder="Buscar por nome ou telefone…" value={q}
+          onChange={(e) => setQ(e.target.value)} />
+      </div>
+
+      <form onSubmit={create} className="mt-4 bg-white rounded-xl shadow-sm p-4 flex flex-wrap gap-3 items-end">
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-500">Nome*</label>
+          <input className={inputCls} value={form.name} required
+            onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-500">WhatsApp* (DDD + número)</label>
+          <input className={inputCls} value={form.phone} required placeholder="44 99999-8888"
+            onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-500">E-mail</label>
+          <input className={inputCls} type="email" value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        </div>
+        <button disabled={busy}
+          className="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700 disabled:opacity-50">
+          {busy ? 'Salvando…' : 'Adicionar'}
+        </button>
+        {error && <p className="text-sm text-red-600 w-full">{error}</p>}
+      </form>
+
+      <div className="mt-4 bg-white rounded-xl shadow-sm overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-left text-gray-500">
+            <tr>
+              <th className="px-4 py-2 font-medium">Nome</th>
+              <th className="px-4 py-2 font-medium">WhatsApp</th>
+              <th className="px-4 py-2 font-medium">E-mail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {payers.map((p) => (
+              <tr key={p.id} className="border-t">
+                <td className="px-4 py-2">{p.name}</td>
+                <td className="px-4 py-2 text-gray-600">{p.phone_e164}</td>
+                <td className="px-4 py-2 text-gray-600">{p.email ?? '—'}</td>
+              </tr>
+            ))}
+            {payers.length === 0 && (
+              <tr>
+                <td colSpan={3} className="px-4 py-8 text-center text-gray-400">
+                  Nenhum pagador ainda — adicione acima ou importe sua planilha (em breve nesta tela).
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
