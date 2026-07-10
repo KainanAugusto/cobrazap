@@ -84,6 +84,37 @@ class ImportFlowTest {
     }
 
     @Test
+    @Order(4)
+    void xlsxUploadIsAccepted() throws Exception {
+        byte[] xlsx;
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+             var out = new java.io.ByteArrayOutputStream()) {
+            var sheet = wb.createSheet("Alunos");
+            String[][] data = {
+                    {"nome", "whatsapp", "valor", "dia_vencimento"},
+                    {"Ana Xlsx", "44 96666-5555", "150,00", "15"},
+            };
+            for (int r = 0; r < data.length; r++) {
+                var row = sheet.createRow(r);
+                for (int c = 0; c < data[r].length; c++) {
+                    row.createCell(c).setCellValue(data[r][c]);
+                }
+            }
+            wb.write(out);
+            xlsx = out.toByteArray();
+        }
+
+        given().header("Authorization", "Bearer " + token)
+                .multiPart("file", "alunos.xlsx", xlsx,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .when().post("/api/v1/payers/import")
+                .then().statusCode(200)
+                .body("status", equalTo("simulated"))
+                .body("valid_rows", equalTo(1))
+                .body("simulation.preview[0].whatsapp", equalTo("+5544966665555"));
+    }
+
+    @Test
     @Order(3)
     void rollbackUndoesTheBatch() {
         given().header("Authorization", "Bearer " + token)

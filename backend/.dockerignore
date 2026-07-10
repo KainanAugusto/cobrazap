@@ -1,4 +1,6 @@
-target/
+target/*
+!target/quarkus-app
 .idea/
 *.iml
-.mvn/wrapper/*.jar
+src/
+.mvn/

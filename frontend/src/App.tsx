@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { api, ApiError, getTokens, login, logout, register, type Me } from './api'
 import PayersPage from './pages/Payers'
 import PlansPage from './pages/Plans'
+import ImportPage from './pages/Import'
+import TodayPage from './pages/Today'
 
 type View = 'login' | 'register' | 'app'
 
@@ -145,7 +147,7 @@ function RegisterPage({ onDone, onLogin }: { onDone: () => void; onLogin: () => 
   )
 }
 
-type Tab = 'hoje' | 'pagadores' | 'planos'
+type Tab = 'hoje' | 'pagadores' | 'planos' | 'importar'
 
 function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('hoje')
@@ -154,6 +156,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
     { key: 'hoje', label: 'Hoje' },
     { key: 'pagadores', label: 'Pagadores' },
     { key: 'planos', label: 'Planos' },
+    ...(me.user.role !== 'staff' ? [{ key: 'importar' as Tab, label: 'Importar' }] : []),
   ]
 
   return (
@@ -187,30 +190,12 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
         </div>
       </header>
       <main className="max-w-5xl mx-auto px-4 py-8">
-        {tab === 'hoje' && <TodayPlaceholder />}
+        {tab === 'hoje' && <TodayPage />}
         {tab === 'pagadores' && <PayersPage />}
         {tab === 'planos' && <PlansPage role={me.user.role} />}
+        {tab === 'importar' && <ImportPage onDone={() => setTab('pagadores')} />}
       </main>
     </div>
   )
 }
 
-function TodayPlaceholder() {
-  return (
-    <div>
-      <h2 className="text-lg font-semibold text-gray-800">Painel "hoje"</h2>
-      <p className="mt-2 text-sm text-gray-500">
-        Cadastre seus pagadores e planos nas abas acima. A lista do dia — com as mensagens prontas e envio
-        em 2 cliques — chega na Fase 2 (doc 03 · E0).
-      </p>
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {['Vencem hoje', 'Atrasados', 'Pagos hoje'].map((label) => (
-          <div key={label} className="bg-white rounded-xl shadow-sm p-5">
-            <p className="text-sm text-gray-500">{label}</p>
-            <p className="mt-1 text-2xl font-bold text-gray-800">—</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}

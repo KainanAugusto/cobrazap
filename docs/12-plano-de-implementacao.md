@@ -28,12 +28,12 @@
 **Escopo:** monorepo (`backend/` + `frontend/` + `docker-compose.yml`); Quarkus com Flyway V1 = schema completo do doc 05; auth JWT + refresh + papéis (RN-060); registro de conta (tenant + owner); health/metrics; base de testes (unit + Testcontainers); frontend com login/registro e shell do painel.
 
 **Critérios de saída:**
-- [ ] `docker compose up` sobe PG + Redis + backend + frontend
-- [ ] Registro→login→`GET /me` funcionando de ponta a ponta (via frontend)
-- [ ] Migration V1 aplica o schema do doc 05 sem erro
-- [ ] Teste de integração de auth verde (Testcontainers)
+- [x] `docker compose up` sobe PG + Redis + backend + frontend (4 containers healthy)
+- [x] Registro→login→`GET /me` funcionando de ponta a ponta (via nginx :8081)
+- [x] Migration V1 aplica o schema do doc 05 sem erro
+- [x] Teste de integração de auth verde (PG dedicado via `scripts/test-db.sh`)
 
-**Status:** 🔨 em andamento
+**Status:** ✅ concluída (2026-07-09)
 
 ## Fase 1 — Catálogo e importação (Sprint 2 · E2)
 
@@ -41,7 +41,7 @@
 
 **Critérios de saída:** planilha real de teste migrada em <10 min; testes de RN-001..006 verdes; isolamento multi-tenant testado na CI (RN-061).
 
-**Status:** ⏳ pendente
+**Status:** ✅ concluída (2026-07-10) — pendência leve: merge assistido de duplicados (US-2.1) fica para o polish pré-lançamento
 
 ## Fase 2 — Motor de cobrança + envio assistido → **LANÇAMENTO FREE** (Sprint 3 · E3 + E0)
 
@@ -49,7 +49,7 @@
 
 **Critérios de saída:** fluxo completo cadastro→importação→lista do dia→envio 2 cliques→baixa manual; gate de tração definido no doc 09 (S8) armado.
 
-**Status:** ⏳ pendente
+**Status:** 🔨 núcleo pronto (2026-07-10) — motor, régua assistida, Pix estático, painel "hoje" e telas funcionando (teste `FreeFlowTest` cobre o fluxo completo). **Falta para fechar a fase:** landing pública + CTAs de upgrade instrumentados (US-0.4), reajuste de valor no QR pós-vencimento visível na UI, e revisão dos textos default com usuários reais
 
 ## Fase 3 — PSP Efí: QR dinâmico + conciliação (Sprint 4 · E4 parcial + E6)
 
@@ -90,6 +90,13 @@
 | 2026-07-09 | 0 | Frontend: login/registro (pt-BR, CTA "comece grátis") + shell autenticado com badge do canal; proxy dev e nginx | E1 parcial |
 | 2026-07-09 | 0 | Scripts: `scripts/test-db.sh` (PG de teste), `scripts/gen-jwt-keys.sh` (chaves JWT do compose) | — |
 | 2026-07-09 | 1 | Catálogo: CRUD pagadores (E.164, duplicado 409, soft delete, limite Grátis 402) + planos (limites legais de multa/juros validados) + contratos (criar/pausar/retomar/cancelar/reajustar, com auditoria) | RN-001..006, RN-012 (limites), RN-054, RN-060/061 |
-| 2026-07-09 | 1 | Importação CSV (V2): upload multipart → validação linha a linha → simulação → confirmação (get-or-create de plano) → rollback ≤24h se nada cobrado; limite do Grátis no lote. **Pendente: XLSX (Apache POI) e tela de importação** | US-2.2, doc 07 §4; tabela `import_batch` adicionada ao doc 05 (paridade) |
+| 2026-07-09 | 1 | Importação CSV **e XLSX** (V2): upload multipart → validação linha a linha → simulação → confirmação (get-or-create de plano) → rollback ≤24h se nada cobrado; limite do Grátis no lote; XLSX convertido pelo `XlsxReader` (POI) para o mesmo pipeline de validação. **Pendente: tela de importação com preview** | US-2.2, doc 07 §4; tabela `import_batch` adicionada ao doc 05 (paridade) |
 | 2026-07-09 | 1 | Testes: `CatalogFlowTest` (6 — inclui isolamento multi-tenant RN-061) + `ImportFlowTest` (4) — suíte total 16/16 verde | doc 09 §4 |
-| 2026-07-09 | 1 | Frontend: abas Hoje/Pagadores/Planos — lista+busca+cadastro de pagadores, planos com papéis (staff não cria) | US-2.1, RN-060 |
+| 2026-07-09 | 1 | Frontend: abas Hoje/Pagadores/Planos/Importar — lista+busca+cadastro de pagadores; planos com papéis (staff não cria/importa); **tela de importação** com upload, erros linha a linha, prévia e confirmação | US-2.1/2.2, RN-060 |
+| 2026-07-09 | 1 | CI GitHub Actions: testes do backend (PG service container) + build/type-check do frontend | doc 04 §1 |
+| 2026-07-10 | 0/1 | Ecossistema Docker validado: 4 containers healthy, smoke registro→login→/me via nginx (:8081); imagens por cópia de artefato (`scripts/build-images.sh`) | doc 04 §5 |
+| 2026-07-10 | 2 | Motor de cobrança: `MoneyCalc` (multa 2%, juros pro rata die 1% a.m., pontualidade — property tests jqwik), `ChargeGenerationJob` (idempotente, lease Redis, `job_run`, quota Grátis RN-054, overdue roll), cobrança avulsa, baixa manual com Idempotency-Key + parada da régua, cancelar/write-off, timeline `charge_event` | RN-010..015, RN-031, RN-014 |
+| 2026-07-10 | 2 | `StaticBrCode`: BR Code Pix estático EMV local com CRC16 (vetor canônico + property tests); prévia em `/tenant/settings/pix-preview`; validação de formato da chave + auditoria de troca | RN-039, doc 08 §5.3 |
+| 2026-07-10 | 2 | Régua assistida: seed de política default + 7 templates pt-BR no registro (RN-030), `DunningMaterializer` (passo do dia → `awaiting_manual`, opt-out pulado, issued na 1ª materialização), `GET /send-tasks` agregado por pagador com wa.me + mark-sent/unmark, `GET /dashboard/today` | RN-030..033, RN-037/038, RN-044 |
+| 2026-07-10 | 2 | Frontend: tela "Hoje" real (cards + lista do dia com "Enviar no WhatsApp"/desfazer/baixa em 1 clique + setup guiado da chave Pix); criação de contrato inline em Pagadores | E0 (US-0.1/0.2/0.3), US-2.3 |
+| 2026-07-10 | 2 | Teste `FreeFlowTest`: fluxo Grátis completo (geração idempotente → tarefa wa.me com Pix → mark-sent/undo → baixa manual para a régua → painel) — suíte 27 execuções verdes | doc 09 §4 |

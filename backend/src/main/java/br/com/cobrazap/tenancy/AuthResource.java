@@ -32,6 +32,9 @@ public class AuthResource {
     @Inject
     TokenService tokens;
 
+    @Inject
+    br.com.cobrazap.dunning.TenantDefaults defaults;
+
     public record RegisterRequest(
             @NotBlank @Size(max = 120) String tenantName,
             @Size(max = 40) String segment,
@@ -64,6 +67,7 @@ public class AuthResource {
         tenant.persist();
 
         TenantSubscription.gratis(tenant.id).persist();
+        defaults.seed(tenant.id); // régua default + templates pt-BR (RN-030)
 
         AppUser owner = new AppUser();
         owner.id = UUID.randomUUID();

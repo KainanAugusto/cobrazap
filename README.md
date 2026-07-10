@@ -70,14 +70,19 @@ cd frontend && npm install && npm run dev   # painel em :5173 (proxy /api → :8
 
 ## Estado da implementação
 
-Fase atual: **Fase 1 — Catálogo e importação** (ver [docs/12](docs/12-plano-de-implementacao.md)).
+Fase atual: **Fase 2 — núcleo do plano Grátis pronto** (ver [docs/12](docs/12-plano-de-implementacao.md)).
 
 | Área | Status |
 |---|---|
-| Monorepo (backend Quarkus + frontend React + Docker Compose) | ✅ |
+| Monorepo + Docker Compose (4 containers) + CI | ✅ |
 | Schema completo (Flyway V1+V2, doc 05) | ✅ |
-| Auth: registro (tenant+owner no plano Grátis), login, refresh rotativo, `/me` (RN-054/060) | ✅ |
-| Catálogo: pagadores/planos/contratos com RN-001..006, isolamento por tenant (RN-061) | ✅ |
-| Importação CSV (simulação→confirmação→rollback 24h, US-2.2) | ✅ (XLSX e tela: pendentes) |
-| Painel: login/registro + abas Hoje/Pagadores/Planos | ✅ |
-| Motor de cobrança + lista do dia (envio assistido wa.me) | Fase 2 |
+| Auth: registro no plano Grátis, login, refresh rotativo, `/me` (RN-054/060) | ✅ |
+| Catálogo: pagadores/planos/contratos (RN-001..006, RN-061) | ✅ |
+| Importação CSV/XLSX com simulação→confirmação→rollback 24h (US-2.2) | ✅ |
+| Motor de cobrança: geração idempotente, multa/juros, avulsa, baixa manual (RN-010..015) | ✅ |
+| Pix BR Code estático local com prévia de conferência (RN-039) | ✅ |
+| Régua assistida: lista do dia + wa.me + parada por pagamento (RN-030/031/037/038) | ✅ |
+| Painel "hoje" + telas Pagadores/Planos/Importar (RN-044) | ✅ |
+| Landing pública + CTAs de upgrade (fecha a Fase 2) | 🔨 próximo |
+| PSP Efí (QR dinâmico + conciliação automática) | Fase 3 |
+| Régua automática (Cloud API) e Pix Automático | Fases 4–5 |

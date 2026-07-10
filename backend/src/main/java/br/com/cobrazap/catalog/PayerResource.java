@@ -91,7 +91,14 @@ public class PayerResource {
             throw new ProblemException(422, "file-required", "Arquivo obrigatório",
                     "Envie o CSV no campo 'file' (template no doc 07 §4).");
         }
-        String content = java.nio.file.Files.readString(file.uploadedFile());
+        String content;
+        if (file.fileName() != null && file.fileName().toLowerCase().endsWith(".xlsx")) {
+            try (var in = java.nio.file.Files.newInputStream(file.uploadedFile())) {
+                content = XlsxReader.toCsv(in);
+            }
+        } else {
+            content = java.nio.file.Files.readString(file.uploadedFile());
+        }
         ImportBatch batch = imports.simulate(ctx.tenantId(), ctx.userId(), file.fileName(), content);
         return imports.statusOf(batch);
     }

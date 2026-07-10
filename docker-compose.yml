@@ -17,7 +17,7 @@ services:
       timeout: 3s
       retries: 12
     ports:
-      - "127.0.0.1:5432:5432" # exposto só no host, p/ inspeção local
+      - "127.0.0.1:55433:5432" # exposto só no host p/ inspeção (5432 costuma estar ocupado)
 
   redis:
     image: redis:7-alpine
