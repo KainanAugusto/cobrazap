@@ -57,7 +57,7 @@
 
 **Critérios de saída:** sandbox Efí: cobrança→QR→pagamento→baixa+evento ≤60s; replay de webhook não duplica baixa.
 
-**Status:** ⏳ pendente
+**Status:** 🔨 estrutura completa (2026-07-10) — toda a mecânica implementada e testada com mock da SPI: cifra AES-GCM de credenciais, conexão PSP, `QrService` (QR dinâmico assume sobre o estático, reemissão por valor atualizado), webhook `/webhooks/efi/pix` idempotente com `webhook_event` bruto, `PaymentIngestService` (baixa + parada da régua + recibo), reconciliação diária. **Bloqueado em ação do fundador:** criar conta Efí + credenciais sandbox (doc 09 §1) para implementar o HTTP real do `EfiPixProvider` (OAuth mTLS + `/v2/cob`) e homologar
 
 ## Fase 4 — Régua WhatsApp automática (Sprint 5 · E5)
 
@@ -104,3 +104,8 @@
 | 2026-07-10 | 2 | **CTAs de upgrade instrumentados**: banners por gatilho de uso (volume de tarefas ≥10, conciliação manual) + `POST /track` gravando o funil free→pago em `audit_log`; nunca bloqueiam operação | US-0.4, doc 10 §2 |
 | 2026-07-10 | 2 | Aba **Cobranças**: lista com filtro por status, devido hoje (memória de cálculo) e baixa em 1 clique | RN-044, doc 06 §3 |
 | 2026-07-10 | 2 | Suíte 28 execuções verdes; stack Docker revalidada (fix: `.dockerignore` com `!target/quarkus-app/**` para o cache detectar artefato novo) | — |
+| 2026-07-10 | 3 | `CryptoService` AES-256-GCM (IV aleatório, keyId p/ rotação) + conexão PSP: `POST /connections/psp` guarda credenciais cifradas e valida via SPI; teste prova que segredo nunca fica em claro no banco | doc 08 §3, doc 07 §1.1, RN-060 |
+| 2026-07-10 | 3 | SPI `PixProvider` (healthCheck, createDynamicQr, fetchDocStatus, registerWebhook) + `EfiPixProvider` esqueleto (HTTP real aguarda sandbox) + mock nos testes | doc 07 §1.2, ADR-4, doc 09 §4 |
+| 2026-07-10 | 3 | `QrService`: com PSP ativo o QR dinâmico assume a tarefa assistida e é reemitido quando o valor do dia muda; `active_pix` no detalhe da cobrança | RN-039, RN-012, US-4.1, doc 06 §3 |
+| 2026-07-10 | 3 | Webhook `/webhooks/efi/pix`: grava bruto sempre (`webhook_event`), dedupe por e2eid, nunca 500; `PaymentIngestService` liquida idempotente, para a régua e agenda recibo (tarefa assistida no Grátis); `ReconciliationJob` diário (±5 dias) | RN-040, RN-031, RN-043, doc 06 §7 |
+| 2026-07-10 | 3 | Testes: `PspConnectionFlowTest` (4) + `WebhookFlowTest` (5 — QR dinâmico assume, liquidação, replay, txid desconhecido) — suíte 37 execuções verdes | doc 09 §4 |

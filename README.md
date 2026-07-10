@@ -84,5 +84,5 @@ Fase atual: **Fase 2 — núcleo do plano Grátis pronto** (ver [docs/12](docs/1
 | Régua assistida: lista do dia + wa.me + parada por pagamento (RN-030/031/037/038) | ✅ |
 | Painel "hoje" + telas Pagadores/Planos/Importar (RN-044) | ✅ |
 | Landing pública + CTAs de upgrade instrumentados (US-0.4) + aba Cobranças | ✅ |
-| PSP Efí (QR dinâmico + conciliação automática) | Fase 3 — próxima |
+| PSP: conexão cifrada, QR dinâmico via SPI, webhook idempotente, reconciliação (RN-040) | 🔨 estrutura pronta — falta adapter HTTP Efí (requer sandbox do fundador) |
 | Régua automática (Cloud API) e Pix Automático | Fases 4–5 |

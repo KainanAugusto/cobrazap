@@ -28,6 +28,9 @@ public class Payment extends PanacheEntityBase {
 
     public String method;
 
+    /** endToEndId Pix — idempotência de liquidação (RN-040, chave única parcial no banco). */
+    public String e2eid;
+
     @Column(name = "received_at")
     public Instant receivedAt = Instant.now();
 

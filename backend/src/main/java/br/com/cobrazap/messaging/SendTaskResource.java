@@ -49,6 +49,9 @@ public class SendTaskResource {
     @Inject
     ChargePricing pricing; // memória de cálculo compartilhada (valor atualizado do dia)
 
+    @Inject
+    br.com.cobrazap.pix.QrService qrService;
+
     @GET
     public List<Map<String, Object>> today() {
         Tenant tenant = Tenant.findById(ctx.tenantId());
@@ -154,10 +157,10 @@ public class SendTaskResource {
         for (MessageOutbox task : tasks) {
             Charge charge = Charge.findById(task.chargeId);
             BigDecimal total = pricing.currentTotal(charge, today);
-            String pix = pixOf(tenant, total, payer);
             MessageTemplate template = MessageTemplate.of(tenant.id, task.templateKey);
             String body = template != null ? template.body : "{{nome}}, sua mensalidade de {{valor}} "
                     + "vence dia {{vencimento}}. Pix: {{pix}} — {{negocio}}";
+            String pix = body.contains("{{pix}}") ? pixOf(tenant, charge, total, payer) : "";
             if (!message.isEmpty()) {
                 message.append("\n\n");
             }
@@ -174,8 +177,12 @@ public class SendTaskResource {
         return message.toString();
     }
 
-    /** RN-039: sem chave Pix configurada, a tarefa orienta configurar (erro amigável no GET usa 409 no clique). */
-    private String pixOf(Tenant tenant, BigDecimal amount, Payer payer) {
+    /** RN-039: QR dinâmico assume quando há PSP conectado; senão BR Code estático da chave do tenant. */
+    private String pixOf(Tenant tenant, Charge charge, BigDecimal amount, Payer payer) {
+        String dynamic = qrService.dynamicCopyPaste(tenant, charge, amount, payer.name);
+        if (dynamic != null) {
+            return dynamic;
+        }
         if (tenant.pixStaticKey == null || tenant.pixStaticKey.isBlank()) {
             throw new ProblemException(409, "pix-key-missing", "Chave Pix não configurada",
                     "Configure sua chave Pix em Configurações para gerar o copia e cola (RN-039).");

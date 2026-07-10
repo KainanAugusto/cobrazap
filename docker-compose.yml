@@ -36,6 +36,8 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_PUBLIC_KEY_LOCATION: /secrets/jwt/publicKey.pem
       JWT_PRIVATE_KEY_LOCATION: /secrets/jwt/privateKey.pem
+      # Local/dev: chave fixa. Em VPS de produção, gere a sua: openssl rand -base64 32
+      CRYPTO_MASTER_KEY: ${CRYPTO_MASTER_KEY:-Z96AiMPPAclDWrPCC3Fs5GfR0hXqcIEH8Hwb1qUZ0EI=}
     volumes:
       - ./docker/secrets/jwt:/secrets/jwt:ro
     depends_on:

@@ -258,6 +258,11 @@ public class ChargeResource {
         json.put("status", c.status);
         json.put("via", c.via);
         json.put("paid_at", c.paidAt);
+        var activePix = br.com.cobrazap.pix.PixDocument.activeOf(c.id);
+        json.put("active_pix", activePix == null ? null : Map.of(
+                "txid", activePix.txid,
+                "copy_paste", activePix.copyPaste,
+                "expires_at", activePix.expiresAt));
         return json;
     }
 }
