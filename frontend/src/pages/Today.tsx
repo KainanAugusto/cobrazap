@@ -29,6 +29,8 @@ export default function TodayPage() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [sentNow, setSentNow] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
+  const [settledOnce, setSettledOnce] = useState(false)
+  const [upgradeAck, setUpgradeAck] = useState(false)
 
   const load = useCallback(() => {
     api<Dashboard>('/dashboard/today').then(setDash).catch(() => setDash(null))
@@ -70,6 +72,7 @@ export default function TodayPage() {
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ method: 'pix' }),
       })
+      setSettledOnce(true)
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Erro na baixa.')
@@ -89,6 +92,17 @@ export default function TodayPage() {
 
       {settings && !settings.pix_static_key && <PixKeySetup onSaved={load} />}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+
+      {/* US-0.4: CTA por gatilho de uso — volume de tarefas */}
+      {!upgradeAck && tasks.length >= 10 && (
+        <UpgradeBanner event="upgrade_cta.tasks_volume" onDismiss={() => setUpgradeAck(true)}
+          text={`Suas ${tasks.length} mensagens de hoje poderiam sair sozinhas. No plano pago, a régua envia tudo automaticamente — e para na hora que o pagamento cai.`} />
+      )}
+      {/* US-0.4: CTA por gatilho de uso — conciliação manual */}
+      {!upgradeAck && settledOnce && tasks.length < 10 && (
+        <UpgradeBanner event="upgrade_cta.manual_settle" onDismiss={() => setUpgradeAck(true)}
+          text="Com uma conta Pix conectada (plano pago), a baixa é automática e o recibo sai na hora — sem conferir comprovante." />
+      )}
 
       <h3 className="mt-8 text-base font-semibold text-gray-800">
         Lista do dia {tasks.length > 0 && <span className="text-gray-400 font-normal">— {tasks.length} mensagens em 2 cliques</span>}
@@ -151,6 +165,35 @@ function Stat({ label, value, accent }: { label: string; value?: number; accent?
     <div className="bg-white rounded-xl shadow-sm p-5">
       <p className="text-sm text-gray-500">{label}</p>
       <p className={`mt-1 text-2xl font-bold ${color}`}>{value ?? '—'}</p>
+    </div>
+  )
+}
+
+/** US-0.4: CTA contextual de upgrade — nunca bloqueia a operação; clique é rastreado. */
+function UpgradeBanner({ text, event, onDismiss }: { text: string; event: string; onDismiss: () => void }) {
+  const [clicked, setClicked] = useState(false)
+
+  async function interested() {
+    setClicked(true)
+    await api('/track', { method: 'POST', body: JSON.stringify({ event }) }).catch(() => undefined)
+  }
+
+  return (
+    <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-4 flex items-start justify-between gap-4">
+      <p className="text-sm text-amber-900">{text}</p>
+      <div className="shrink-0 flex items-center gap-3">
+        {clicked ? (
+          <span className="text-xs font-medium text-amber-700">
+            Anotado! Você será avisado no lançamento (com desconto de early adopter).
+          </span>
+        ) : (
+          <button onClick={interested}
+            className="rounded-lg bg-amber-600 text-white px-3 py-1.5 text-xs font-semibold hover:bg-amber-700">
+            Quero saber mais
+          </button>
+        )}
+        <button onClick={onDismiss} className="text-amber-400 hover:text-amber-600 text-sm">✕</button>
+      </div>
     </div>
   )
 }

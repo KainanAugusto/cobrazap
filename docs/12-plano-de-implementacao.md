@@ -49,7 +49,7 @@
 
 **Critérios de saída:** fluxo completo cadastro→importação→lista do dia→envio 2 cliques→baixa manual; gate de tração definido no doc 09 (S8) armado.
 
-**Status:** 🔨 núcleo pronto (2026-07-10) — motor, régua assistida, Pix estático, painel "hoje" e telas funcionando (teste `FreeFlowTest` cobre o fluxo completo). **Falta para fechar a fase:** landing pública + CTAs de upgrade instrumentados (US-0.4), reajuste de valor no QR pós-vencimento visível na UI, e revisão dos textos default com usuários reais
+**Status:** ✅ concluída (2026-07-10) — motor, régua assistida, Pix estático, painel "hoje", landing pública, CTAs de upgrade instrumentados e aba Cobranças. **Pendências para o lançamento real (não bloqueiam código):** revisão dos textos default com usuários reais, domínio/deploy em VPS e divulgação (doc 11)
 
 ## Fase 3 — PSP Efí: QR dinâmico + conciliação (Sprint 4 · E4 parcial + E6)
 
@@ -100,3 +100,7 @@
 | 2026-07-10 | 2 | Régua assistida: seed de política default + 7 templates pt-BR no registro (RN-030), `DunningMaterializer` (passo do dia → `awaiting_manual`, opt-out pulado, issued na 1ª materialização), `GET /send-tasks` agregado por pagador com wa.me + mark-sent/unmark, `GET /dashboard/today` | RN-030..033, RN-037/038, RN-044 |
 | 2026-07-10 | 2 | Frontend: tela "Hoje" real (cards + lista do dia com "Enviar no WhatsApp"/desfazer/baixa em 1 clique + setup guiado da chave Pix); criação de contrato inline em Pagadores | E0 (US-0.1/0.2/0.3), US-2.3 |
 | 2026-07-10 | 2 | Teste `FreeFlowTest`: fluxo Grátis completo (geração idempotente → tarefa wa.me com Pix → mark-sent/undo → baixa manual para a régua → painel) — suíte 27 execuções verdes | doc 09 §4 |
+| 2026-07-10 | 2 | **Landing pública** (promessa, como funciona, preços do doc 10, CTA "comece grátis"); planos pagos como "em breve" com aviso de early adopter | doc 11 §1/§7 |
+| 2026-07-10 | 2 | **CTAs de upgrade instrumentados**: banners por gatilho de uso (volume de tarefas ≥10, conciliação manual) + `POST /track` gravando o funil free→pago em `audit_log`; nunca bloqueiam operação | US-0.4, doc 10 §2 |
+| 2026-07-10 | 2 | Aba **Cobranças**: lista com filtro por status, devido hoje (memória de cálculo) e baixa em 1 clique | RN-044, doc 06 §3 |
+| 2026-07-10 | 2 | Suíte 28 execuções verdes; stack Docker revalidada (fix: `.dockerignore` com `!target/quarkus-app/**` para o cache detectar artefato novo) | — |

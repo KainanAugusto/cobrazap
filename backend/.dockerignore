@@ -1,5 +1,6 @@
 target/*
 !target/quarkus-app
+!target/quarkus-app/**
 .idea/
 *.iml
 src/

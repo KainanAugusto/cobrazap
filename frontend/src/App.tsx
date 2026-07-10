@@ -4,11 +4,13 @@ import PayersPage from './pages/Payers'
 import PlansPage from './pages/Plans'
 import ImportPage from './pages/Import'
 import TodayPage from './pages/Today'
+import LandingPage from './pages/Landing'
+import ChargesPage from './pages/Charges'
 
-type View = 'login' | 'register' | 'app'
+type View = 'landing' | 'login' | 'register' | 'app'
 
 export default function App() {
-  const [view, setView] = useState<View>(getTokens() ? 'app' : 'login')
+  const [view, setView] = useState<View>(getTokens() ? 'app' : 'landing')
   const [me, setMe] = useState<Me | null>(null)
 
   useEffect(() => {
@@ -22,10 +24,11 @@ export default function App() {
     }
   }, [view])
 
-  if (view === 'app' && me) return <Shell me={me} onLogout={() => { logout(); setMe(null); setView('login') }} />
+  if (view === 'app' && me) return <Shell me={me} onLogout={() => { logout(); setMe(null); setView('landing') }} />
   if (view === 'app') return <Centered><p className="text-gray-500">Carregando…</p></Centered>
   if (view === 'register') return <RegisterPage onDone={() => setView('app')} onLogin={() => setView('login')} />
-  return <LoginPage onDone={() => setView('app')} onRegister={() => setView('register')} />
+  if (view === 'login') return <LoginPage onDone={() => setView('app')} onRegister={() => setView('register')} />
+  return <LandingPage onStart={() => setView('register')} onLogin={() => setView('login')} />
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -147,13 +150,14 @@ function RegisterPage({ onDone, onLogin }: { onDone: () => void; onLogin: () => 
   )
 }
 
-type Tab = 'hoje' | 'pagadores' | 'planos' | 'importar'
+type Tab = 'hoje' | 'cobrancas' | 'pagadores' | 'planos' | 'importar'
 
 function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('hoje')
 
   const tabs: { key: Tab; label: string }[] = [
     { key: 'hoje', label: 'Hoje' },
+    { key: 'cobrancas', label: 'Cobranças' },
     { key: 'pagadores', label: 'Pagadores' },
     { key: 'planos', label: 'Planos' },
     ...(me.user.role !== 'staff' ? [{ key: 'importar' as Tab, label: 'Importar' }] : []),
@@ -191,6 +195,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
       </header>
       <main className="max-w-5xl mx-auto px-4 py-8">
         {tab === 'hoje' && <TodayPage />}
+        {tab === 'cobrancas' && <ChargesPage />}
         {tab === 'pagadores' && <PayersPage />}
         {tab === 'planos' && <PlansPage role={me.user.role} />}
         {tab === 'importar' && <ImportPage onDone={() => setTab('pagadores')} />}

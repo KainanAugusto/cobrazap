@@ -83,6 +83,6 @@ Fase atual: **Fase 2 — núcleo do plano Grátis pronto** (ver [docs/12](docs/1
 | Pix BR Code estático local com prévia de conferência (RN-039) | ✅ |
 | Régua assistida: lista do dia + wa.me + parada por pagamento (RN-030/031/037/038) | ✅ |
 | Painel "hoje" + telas Pagadores/Planos/Importar (RN-044) | ✅ |
-| Landing pública + CTAs de upgrade (fecha a Fase 2) | 🔨 próximo |
-| PSP Efí (QR dinâmico + conciliação automática) | Fase 3 |
+| Landing pública + CTAs de upgrade instrumentados (US-0.4) + aba Cobranças | ✅ |
+| PSP Efí (QR dinâmico + conciliação automática) | Fase 3 — próxima |
 | Régua automática (Cloud API) e Pix Automático | Fases 4–5 |

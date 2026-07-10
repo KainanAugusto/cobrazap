@@ -163,6 +163,19 @@ class FreeFlowTest {
     }
 
     @Test
+    @Order(6)
+    void upgradeCtaClickIsTracked() {
+        // US-0.4: clique em CTA vira evento auditável (funil free→pago)
+        auth().body(Map.of("event", "upgrade_cta.tasks_volume"))
+                .when().post("/api/v1/track")
+                .then().statusCode(200).body("tracked", equalTo(true));
+
+        auth().body(Map.of("event", "EVENTO INVÁLIDO!"))
+                .when().post("/api/v1/track")
+                .then().statusCode(400);
+    }
+
+    @Test
     @Order(5)
     void oneOffChargeWorks() {
         auth().body(Map.of("payerId", payerId, "amount", "50.00",
