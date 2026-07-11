@@ -6,6 +6,8 @@ import ImportPage from './pages/Import'
 import TodayPage from './pages/Today'
 import LandingPage from './pages/Landing'
 import ChargesPage from './pages/Charges'
+import ConnectionsPage from './pages/Connections'
+import RepliesPage from './pages/Replies'
 
 type View = 'landing' | 'login' | 'register' | 'app'
 
@@ -24,7 +26,7 @@ export default function App() {
     }
   }, [view])
 
-  if (view === 'app' && me) return <Shell me={me} onLogout={() => { logout(); setMe(null); setView('landing') }} />
+  if (view === 'app' && me) return <Shell me={me} onRefresh={() => api<Me>('/me').then(setMe).catch(() => undefined)} onLogout={() => { logout(); setMe(null); setView('landing') }} />
   if (view === 'app') return <Centered><p className="text-gray-500">Carregando…</p></Centered>
   if (view === 'register') return <RegisterPage onDone={() => setView('app')} onLogin={() => setView('login')} />
   if (view === 'login') return <LoginPage onDone={() => setView('app')} onRegister={() => setView('register')} />
@@ -123,11 +125,21 @@ function RegisterPage({ onDone, onLogin }: { onDone: () => void; onLogin: () => 
           <input className={inputCls} placeholder="Nome do seu negócio" value={form.tenantName}
             onChange={(e) => set('tenantName', e.target.value)} required />
           <select className={inputCls} value={form.segment} onChange={(e) => set('segment', e.target.value)}>
-            <option value="academia">Academia</option>
-            <option value="escolinha">Escolinha</option>
-            <option value="curso">Curso</option>
-            <option value="clinica">Clínica / Studio</option>
-            <option value="outro">Outro</option>
+            <optgroup label="Mais comuns">
+              <option value="academia">Academia / CrossFit / Pilates</option>
+              <option value="escola">Escola / Escolinha / Creche</option>
+              <option value="curso">Curso / Escola de idiomas ou música</option>
+              <option value="clinica">Clínica / Consultório / Estética</option>
+              <option value="personal">Personal / Nutri / Psicólogo</option>
+            </optgroup>
+            <optgroup label="Outros recorrentes">
+              <option value="coworking">Coworking / Aluguel</option>
+              <option value="software">Software / Provedor / Serviço</option>
+              <option value="condominio">Condomínio</option>
+              <option value="associacao">Associação / Clube / Sindicato</option>
+              <option value="igreja">Igreja</option>
+              <option value="outro">Outro</option>
+            </optgroup>
           </select>
           <input className={inputCls} placeholder="Seu nome" value={form.name}
             onChange={(e) => set('name', e.target.value)} required />
@@ -143,25 +155,44 @@ function RegisterPage({ onDone, onLogin }: { onDone: () => void; onLogin: () => 
           <button className="text-brand-600 font-medium" onClick={onLogin}>Entrar</button>
         </p>
         <p className="mt-2 text-center text-xs text-gray-400">
-          Plano Grátis: até 30 pagadores e 50 cobranças/mês, sem cartão.
+          14 dias com tudo liberado, sem cartão. Depois, piso Grátis permanente (até 10 pagadores,
+          envio assistido) — seus dados nunca somem.
         </p>
       </Card>
     </Centered>
   )
 }
 
-type Tab = 'hoje' | 'cobrancas' | 'pagadores' | 'planos' | 'importar'
+type Tab = 'hoje' | 'cobrancas' | 'pagadores' | 'planos' | 'importar' | 'conexoes' | 'respostas'
 
-function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
+/** Badge do plano/estado no header — deriva do status do tenant, não do canal (RN-037/052/054). */
+function planBadge(me: Me): { text: string; tone: 'amber' | 'brand' } {
+  const t = me.tenant
+  if (t.status === 'trial') {
+    const d = t.trial_days_left ?? 0
+    return { text: `Trial · ${d} ${d === 1 ? 'dia' : 'dias'} ${d === 1 ? 'restante' : 'restantes'}`, tone: 'amber' }
+  }
+  if (t.status === 'free') return { text: 'Piso Grátis · envio assistido', tone: 'brand' }
+  if (t.status === 'active') {
+    return { text: t.send_channel === 'automatic' ? 'Plano ativo · envio automático' : 'Plano ativo · assistido', tone: 'brand' }
+  }
+  return { text: t.status, tone: 'amber' }
+}
+
+function Shell({ me, onLogout, onRefresh }: { me: Me; onLogout: () => void; onRefresh: () => void }) {
   const [tab, setTab] = useState<Tab>('hoje')
 
   const tabs: { key: Tab; label: string }[] = [
     { key: 'hoje', label: 'Hoje' },
     { key: 'cobrancas', label: 'Cobranças' },
     { key: 'pagadores', label: 'Pagadores' },
+    { key: 'respostas', label: 'Respostas' },
     { key: 'planos', label: 'Planos' },
-    ...(me.user.role !== 'staff' ? [{ key: 'importar' as Tab, label: 'Importar' }] : []),
+    ...(me.user.role !== 'staff'
+      ? [{ key: 'importar' as Tab, label: 'Importar' }, { key: 'conexoes' as Tab, label: 'Conexões' }]
+      : []),
   ]
+  const badge = planBadge(me)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -185,8 +216,10 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
             </nav>
           </div>
           <div className="flex items-center gap-4 text-sm">
-            <span className="rounded-full bg-brand-50 text-brand-700 px-3 py-1 font-medium">
-              {me.tenant.send_channel === 'assisted' ? 'Plano Grátis · envio assistido' : 'Envio automático'}
+            <span className={`rounded-full px-3 py-1 font-medium ${
+              badge.tone === 'amber' ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700'
+            }`}>
+              {badge.text}
             </span>
             <span className="text-gray-600">{me.user.name}</span>
             <button className="text-gray-400 hover:text-gray-600" onClick={onLogout}>Sair</button>
@@ -194,11 +227,16 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
         </div>
       </header>
       <main className="max-w-5xl mx-auto px-4 py-8">
-        {tab === 'hoje' && <TodayPage />}
+        {tab === 'hoje' && <TodayPage me={me} onGoToConnections={() => setTab('conexoes')} />}
         {tab === 'cobrancas' && <ChargesPage />}
-        {tab === 'pagadores' && <PayersPage />}
+        {tab === 'pagadores' && <PayersPage tenantStatus={me.tenant.status} />}
         {tab === 'planos' && <PlansPage role={me.user.role} />}
+        {tab === 'respostas' && <RepliesPage />}
         {tab === 'importar' && <ImportPage onDone={() => setTab('pagadores')} />}
+        {tab === 'conexoes' && (
+          <ConnectionsPage tenantStatus={me.tenant.status} sendChannel={me.tenant.send_channel}
+            onChannelChanged={onRefresh} />
+        )}
       </main>
     </div>
   )

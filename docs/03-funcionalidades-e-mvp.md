@@ -1,12 +1,12 @@
 # 03 — Funcionalidades e MVP · CobraZap
 
-> Épicos (E) → user stories (US) com critérios de aceite (CA). Fases: **Free (MVP-0, semanas 1–6)** — produto gratuito de envio assistido no ar; **MVP pago** (semanas 7–12), **v1.1** (meses 4–6), **v2** (7+).
+> Épicos (E) → user stories (US) com critérios de aceite (CA). Fases: **Trial+Piso (MVP-0, semanas 1–6)** — trial de 14 dias com envio assistido no ar + piso Grátis permanente (RN-052/054); **MVP pago** (semanas 7–12), **v1.1** (meses 4–6), **v2** (7+).
 
 ## Mapa de épicos
 
 | Épico | Nome | Fase |
 |---|---|---|
-| E0 | Envio assistido: lista do dia + wa.me + Pix estático (plano Grátis) | **Free (MVP-0)** |
+| E0 | Envio assistido: lista do dia + wa.me + Pix estático (trial + piso Grátis) | **Trial+Piso (MVP-0)** |
 | E1 | Conta, onboarding e equipe | Free (MVP-0) |
 | E2 | Pagadores, planos e contratos (+ importação) | Free (MVP-0) |
 | E3 | Motor de cobrança (geração/estados) | Free (MVP-0) |
@@ -22,9 +22,9 @@
 
 ---
 
-## E0 — Envio assistido (plano Grátis) — RN-037/038/039/054
+## E0 — Envio assistido (trial + piso Grátis) — RN-037/038/039/052/054
 
-> A porta de entrada do produto: a secretária para de redigir mensagem uma a uma HOJE, sem conectar nada — nem PSP, nem WhatsApp API. O upgrade para envio automático é a evolução natural.
+> A porta de entrada do produto: a secretária para de redigir mensagem uma a uma HOJE, sem conectar nada — nem PSP, nem WhatsApp API. Vale no trial (14 dias, tudo liberado) e permanece no piso Grátis. O upgrade para envio automático é a evolução natural, opcional e self-service.
 
 - **US-0.1** Como secretária, abro a **lista do dia** e vejo as cobranças que precisam de mensagem (lembrete/vencimento/atraso), cada uma com a mensagem pronta e um botão "Enviar no WhatsApp".
   - CA: botão abre `wa.me/<fone>?text=<mensagem>` em nova aba/app; mensagem contém nome, valor atualizado, vencimento e Pix copia-e-cola; **máximo 2 cliques por envio**; tarefa auto-marcada como enviada ao clicar, com desfazer; 1 tarefa por pagador/dia (agregação RN-032); pagamento baixado remove tarefas pendentes (RN-031).
@@ -32,15 +32,15 @@
   - CA: payload EMV validado (CRC16); pré-visualização de QR + copia-e-cola; valor reflete multa/juros quando em atraso (RN-012).
 - **US-0.3** Como secretária, dou **baixa em 1 clique** na própria lista quando o pagador manda o comprovante (RN-015).
   - CA: baixa registra meio (`pix`/dinheiro/cartão) e remove tarefas pendentes da cobrança.
-- **US-0.4** Como produto, mostro **CTAs de upgrade contextuais**: ao atingir limites do Grátis (RN-054), ao acumular >N tarefas/dia ("isso poderia sair sozinho") e na tela de conciliação ("com PSP conectado, a baixa é automática").
-  - CA: CTA nunca bloqueia operação existente; evento de clique rastreado (funil free→pago).
+- **US-0.4** Como produto, mostro **CTAs de upgrade contextuais**: por **tempo** ("seu trial termina em X dias" e, ao expirar, "você está no piso Grátis — assine para voltar a crescer"), ao atingir o limite do piso (RN-054), ao acumular >N tarefas/dia ("isso poderia sair sozinho") e na tela de conciliação ("com PSP conectado, a baixa é automática").
+  - CA: badge de dias restantes do trial sempre visível; CTA nunca bloqueia operação existente; evento de clique/exibição rastreado (funil trial→pago).
 
 ---
 
 ## E1 — Conta, onboarding e equipe
 
-- **US-1.1** Como dono, quero criar conta e ser guiado por um checklist para estar cobrando em 1 dia. **Grátis:** informar chave Pix → importar pagadores → testar comigo mesmo → usar a lista do dia. **Pago:** conectar PSP → conectar WhatsApp → configurar régua → testar → ativar envio automático.
-  - CA: wizard com progresso persistido; passo "teste comigo" gera tarefa assistida (Grátis) ou envia régua real (pago) para o celular do dono; ativação do envio automático bloqueada até conexão PSP + WhatsApp validadas.
+- **US-1.1** Como dono, quero criar conta e ser guiado por um checklist para estar cobrando em minutos, **sozinho, sem suporte**. **Base (trial e piso):** informar chave Pix → importar pagadores → testar comigo mesmo → usar a lista do dia. **Power-ups opcionais (self-service, a qualquer momento):** conectar Pix = **colar a API key do Asaas** (~2 min, sem certificado) → liga QR dinâmico + baixa automática; conectar WhatsApp (Cloud API / Embedded Signup) → liga o envio automático da régua.
+  - CA: wizard com progresso persistido; passo "teste comigo" gera tarefa assistida ou envia régua real (se automático já ligado) para o celular do dono; **operar não depende de nenhuma conexão** — só o envio automático exige Cloud API validada e a baixa automática exige PSP validado; cada conexão é um passo isolado, pulável, com validação na hora (health check).
 - **US-1.2** Como dono, quero convidar equipe com papéis (RN-060). CA: convite por e-mail/WhatsApp; troca de papel; desativação.
 - **US-1.3** Como dono, quero configurar dados do negócio (nome exibido nas mensagens, CNPJ p/ recibo, horário comercial, timezone, tom das mensagens: formal/amigável).
 
@@ -61,7 +61,9 @@
 - **US-3.3** Como sistema, aplico multa/juros e desconto pontualidade conforme config (RN-012/013), com memória de cálculo visível no detalhe da cobrança.
 - **US-3.4** Como gestor, quero baixar manualmente (dinheiro/cartão) e cancelar cobrança com motivo (RN-015). CA: tudo auditado em `charge_event`.
 
-## E4 — Pix (PSP)
+## E4 — Pix (PSP) — *conexão opcional, self-service*
+
+> PSP padrão = **Asaas** (só API key, sem mTLS); **Efí** opcional avançado. Enquanto não há PSP conectado, o Pix estático local (RN-039) já cobre a operação — conectar é upgrade, não pré-requisito.
 
 - **US-4.1** Como sistema, emito QR dinâmico (copia-e-cola) por cobrança no momento do 1º passo da régua, com expiração no fim do ciclo.
   - CA: reemissão automática com valor atualizado após vencimento (RN-012); txid rastreável.
@@ -71,7 +73,9 @@
   - CA: simulação em sandbox do PSP cobrindo: sucesso, saldo insuficiente com retentativa, cancelamento de autorização.
 - **US-4.4** Como sistema, processo webhooks do PSP com verificação de origem, idempotência e reconciliação diária (RN-040). CA: replay de webhook não duplica baixa; cobrança paga "por fora" (QR de outra origem) é detectada na reconciliação.
 
-## E5 — Régua WhatsApp
+## E5 — Régua WhatsApp — *automático é opcional; assistido é o default*
+
+> Todo plano opera no envio assistido (E0) por default. Conectar a Cloud API (Embedded Signup) liga o envio **automático** da régua — é um power-up opcional, não trava a operação na verificação de negócio da Meta.
 
 - **US-5.1** Como gestor, quero régua default pronta e editável (passos, offsets, textos com variáveis, on/off) com preview no meu celular (RN-030).
 - **US-5.2** Como sistema, agendo/envio passos respeitando janela, feriados, agregação por pagador e parada por pagamento (RN-031/032). CA: teste da corrida pagamento×envio (RN-031) automatizado.
@@ -94,24 +98,24 @@
 
 ## E8 — Billing do SaaS (mínimo)
 
-- **US-8.1** Trial 14d → escolha de plano → cobrança via… o próprio motor (dogfooding: tenant CobraZap interno cobra os tenants). CA: medição de franquia (RN-050/051) com tela de consumo.
+- **US-8.1** Trial 14d (RN-052) → ao expirar, **assinar um plano pago** (cobrança via o próprio motor — dogfooding) **ou cair no piso Grátis permanente** (RN-054); não é escolha obrigatória para continuar existindo. CA: badge de dias restantes; transição automática `trial`→piso na expiração sem assinatura; medição de franquia (RN-050/051) com tela de consumo nos planos pagos.
 
 ---
 
 ## Corte por fase
 
-### Fase Free (MVP-0 — semanas 1–6, produto gratuito no ar)
+### Fase Trial+Piso (MVP-0 — semanas 1–6, no ar)
 
-**Entra:** conta + onboarding enxuto (sem conexão PSP/WhatsApp); pagadores/planos/contratos; importação CSV/XLSX com simulação; motor de cobrança completo (geração idempotente, estados, multa/juros, pontualidade, avulsa — todo o E3, é o mesmo código do pago); **lista do dia com envio assistido wa.me** (E0); Pix estático local com valor; baixa manual; painel "hoje" simplificado; limites do plano Grátis (RN-054); auditoria de eventos.
+**Entra:** conta + onboarding enxuto (nenhuma conexão externa obrigatória); trial de 14 dias + piso Grátis permanente (RN-052/054) com badge de dias restantes; pagadores/planos/contratos; importação CSV/XLSX com simulação; motor de cobrança completo (geração idempotente, estados, multa/juros, pontualidade, avulsa — todo o E3, é o mesmo código do pago); **lista do dia com envio assistido wa.me** (E0); Pix estático local com valor; baixa manual; painel "hoje" simplificado; limites do piso (RN-054); auditoria de eventos.
 
-**Fora do Free (consciente):** qualquer integração externa (PSP, Meta, e-mail); conciliação automática; recibo automático; dashboard mensal; fila de respostas (a conversa acontece no WhatsApp do tenant).
+**Fora desta fase (consciente):** qualquer integração externa (PSP, Meta, e-mail); conciliação automática; recibo automático; dashboard mensal; fila de respostas (a conversa acontece no WhatsApp do tenant).
 
-**Critério de pronto do Free:** 10 tenants reais operando; tempo mediano cadastro→1ª mensagem enviada ≤ 30 min; ≥50% dos tenants ativos na 2ª semana (retenção de uso da lista do dia).
+**Critério de pronto:** 10 tenants reais operando; tempo mediano cadastro→1ª mensagem enviada ≤ 30 min; ≥50% dos tenants ativos na 2ª semana do trial (retenção de uso da lista do dia).
 
 ### MVP pago (semanas 7–12)
 
-**Entra:** Efí como PSP (QR dinâmico + Pix Automático + webhooks); régua WhatsApp **automática** via Cloud API oficial com templates (5 templates aprovados); conciliação automática + recibos; fila de respostas manual; dashboard básico + export; billing próprio com trial; migração assistido→automático sem retrabalho (RN-038).
+**Entra:** **Asaas como PSP padrão** (QR dinâmico + Pix Automático + webhooks, conexão self-service por API key); régua WhatsApp **automática** via Cloud API oficial com templates (5 templates aprovados) — **opcional** por tenant; conciliação automática + recibos; fila de respostas manual; dashboard básico + export; billing próprio com trial (RN-052); migração assistido→automático sem retrabalho (RN-038).
 
-**Fora do MVP (consciente):** IA na fila de respostas; Asaas como 2º PSP; e-mail/SMS fallback; multiunidade; NFS-e; API pública; app mobile (web responsivo resolve); parcelamento/negociação; valor variável no Pix Automático.
+**Fora do MVP (consciente):** IA na fila de respostas; **Efí** como 2º PSP (opção avançada mTLS); e-mail/SMS fallback; multiunidade; NFS-e; API pública; app mobile (web responsivo resolve); parcelamento/negociação; valor variável no Pix Automático.
 
-**Critério de pronto do MVP pago:** 5 tenants beta com: importação feita sem suporte além do onboarding; ≥1 ciclo mensal completo processado; redução de inadimplência medida ≥20% já no 1º ciclo; zero incidentes de mensagem pós-pagamento (RN-031) e zero baixa duplicada (RN-040); ≥2 upgrades orgânicos vindos do plano Grátis.
+**Critério de pronto do MVP pago:** 5 tenants beta com: importação e conexão de PSP feitas **sem suporte** (self-service Asaas); ≥1 ciclo mensal completo processado; redução de inadimplência medida ≥20% já no 1º ciclo; zero incidentes de mensagem pós-pagamento (RN-031) e zero baixa duplicada (RN-040); ≥2 conversões orgânicas de trial→pago.

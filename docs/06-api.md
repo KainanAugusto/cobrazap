@@ -8,17 +8,19 @@
 |---|---|---|
 | POST | `/auth/register` | cria tenant + owner (nome, e-mail, senha, segmento) |
 | POST | `/auth/login` · `/auth/refresh` | tokens |
-| GET | `/me` | usuário + tenant + papel + onboarding |
+| GET | `/me` | usuário + tenant + papel + onboarding + **`status` (`trial`/`free`/`active`...), `trial_ends_at`, `trial_days_left`** |
 | GET/PUT | `/tenant/settings` | janela de envio, multa/juros default, `lead_days`, tom |
 | CRUD | `/users` | equipe e papéis (RN-060) |
-| POST | `/connections/psp` | credenciais Efí (+ upload cert) → testa e salva cifrado |
-| POST | `/connections/psp/test` · `/connections/whatsapp` ... | validações |
+| POST | `/connections/psp` | conecta PSP → testa (health check) e salva cifrado. **Asaas (padrão):** `{provider:"asaas", api_key, pix_key}` — só API key, sem certificado. **Efí (avançado):** `{provider:"efi", client_id, client_secret, cert_p12_base64, pix_key}` |
+| POST | `/connections/psp/test` · `/connections/whatsapp` ... | validações (Cloud API é conexão opcional; até conectar, opera assistido) |
 
 ## 2. Pagadores, planos, contratos
 
 | Método | Rota | Descrição |
 |---|---|---|
 | GET/POST | `/payers` · PUT/DELETE `/payers/{id}` | CRUD (delete = soft) |
+| GET | `/payers/{id}/export` | LGPD (doc 08 §2): exporta dados do pagador em JSON (acesso/portabilidade) — owner/manager, auditado |
+| POST | `/payers/{id}/anonymize` | LGPD (doc 08 §2): anonimiza mantendo os fatos financeiros — owner/manager, auditado |
 | POST | `/payers/import` | multipart CSV/XLSX → `{import_id}` (async) |
 | GET | `/imports/{id}` | status, relatório de erros, simulação (US-2.2) |
 | POST | `/imports/{id}/confirm` · `/rollback` | efetiva / desfaz (≤24h) |
@@ -71,7 +73,7 @@
 
 ## 5. Régua e mensagens
 
-### 5.1 Envio assistido (plano Grátis — RN-037/038)
+### 5.1 Envio assistido (trial + piso Grátis, e pago sem Cloud API — RN-037/038)
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -112,14 +114,15 @@
 | GET | `/dashboard/today` | painel "hoje" (RN-044): contagens + listas resumidas |
 | GET | `/dashboard/monthly?month=` | previsto×recebido×atraso, evolução, recuperado pela régua (US-7.3) |
 | GET | `/reports/charges.csv?from=&to=` · `/reports/payments.csv` | exportações |
-| GET | `/billing/usage` | consumo do plano (RN-050/051) |
+| GET | `/billing/usage` | consumo do mês vs. franquia + excedente + aviso 80% (RN-050); plano, status, trial |
+| POST | `/billing/subscribe` | `{plan}` — ativa/troca o plano (pago → `status=active` + `first_paid_at`, RN-052; `gratis` → downgrade ao piso, RN-054). Owner. Cobrança financeira em si é externa/manual no beta (doc 10 §6) |
 
 ## 7. Webhooks INBOUND
 
 | Rota | Origem | Segurança | Processamento |
 |---|---|---|---|
-| `POST /webhooks/efi/pix` | Efí — Pix recebido (cob) | mTLS da Efí + validação `txid` conhecido | grava `webhook_event` → responde 200 <500 ms → processa async (baixa RN-040) |
-| `POST /webhooks/efi/pixauto` | Efí — eventos de recorrência (`rec`) e cobrança recorrente (`cobr`) | idem | ativação/revogação (RN-024), débito ok/falho (RN-023) |
+| `POST /webhooks/{psp}/pix` | PSP — Pix recebido (`{psp}` = `asaas` padrão, `efi` opcional) | token/assinatura do PSP + validação `txid` conhecido | grava `webhook_event` → responde 200 <500 ms → processa async (baixa RN-040) |
+| `POST /webhooks/{psp}/pixauto` | PSP — eventos de recorrência e cobrança recorrente (Pix Automático) | idem | ativação/revogação (RN-024), débito ok/falho (RN-023) |
 | `GET/POST /webhooks/meta` | Meta Cloud API (status de entrega + inbound msgs) | verify token (GET) + `X-Hub-Signature-256` (POST) | status → `message_log`; inbound → `payer_reply` + detecção "PARAR" (RN-033) |
 
 **Regras de implementação:** endpoint só valida assinatura, grava bruto e enfileira — nunca processa inline; dedupe por `(provider, external_id)`; DLQ lógica (`webhook_event.error`) com tela interna de reprocessamento.
@@ -131,7 +134,8 @@
 | `psp-not-connected` | 409 | ação Pix sem conexão PSP validada |
 | `charge-not-payable` | 409 | baixa/cancelamento em estado incompatível (RN-014) |
 | `quota-exceeded` | 402 | franquia estourada em ação bloqueável (RN-050) |
-| `free-plan-limit` | 402 | limite do plano Grátis atingido ao criar pagador/cobrança (RN-054) |
+| `free-plan-limit` | 402 | limite do piso Grátis atingido ao criar pagador/cobrança (RN-054) |
+| `trial-expired` | 402 | trial de 14 dias expirou sem assinatura → tenant no piso Grátis; recurso pago solicitado exige assinar (RN-052) |
 | `pix-key-missing` | 409 | tarefa assistida sem chave Pix configurada e sem PSP (RN-039) |
 | `payer-opted-out` | 409 | reenvio p/ pagador com opt-out (RN-033) |
 | `duplicate-competence` | 409 | tentativa de 2ª cobrança no ciclo (RN-010) |

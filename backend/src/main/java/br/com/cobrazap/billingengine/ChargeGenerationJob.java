@@ -3,7 +3,6 @@ package br.com.cobrazap.billingengine;
 import br.com.cobrazap.catalog.Contract;
 import br.com.cobrazap.catalog.Plan;
 import br.com.cobrazap.saasbilling.PlanLimits;
-import br.com.cobrazap.saasbilling.TenantSubscription;
 import br.com.cobrazap.shared.JobRun;
 import br.com.cobrazap.tenancy.Tenant;
 import io.quarkus.redis.datasource.RedisDataSource;
@@ -34,6 +33,9 @@ public class ChargeGenerationJob {
     @Inject
     RedisDataSource redis;
 
+    @Inject
+    PlanLimits limits;
+
     /** 08:00 UTC ≈ 05:00 BRT (MVP Brasil; janela por timezone de tenant na v1.1). */
     @Scheduled(cron = "0 0 8 * * ?")
     void scheduled() {
@@ -53,10 +55,9 @@ public class ChargeGenerationJob {
         int created = 0;
         int skippedQuota = 0;
         try {
-            for (Tenant tenant : Tenant.<Tenant>list("status in ('trial','active','past_due')")) {
+            // 'free' incluso: o piso mantém o tenant operando (RN-054) — só o teto de emissão vale
+            for (Tenant tenant : Tenant.<Tenant>list("status in ('trial','free','active','past_due')")) {
                 LocalDate today = LocalDate.now(ZoneId.of(tenant.timezone));
-                TenantSubscription sub = TenantSubscription.find("tenantId", tenant.id).firstResult();
-                boolean isFree = sub != null && "gratis".equals(sub.plan);
 
                 for (Contract contract : Contract.<Contract>list(
                         "tenantId = ?1 and status = 'active'", tenant.id)) {
@@ -70,8 +71,9 @@ public class ChargeGenerationJob {
                             contract.id, competence) > 0) {
                         continue; // RN-010: idempotência
                     }
-                    // RN-054: Grátis emite até 50/mês — nunca cancela as existentes
-                    if (isFree && monthUsage(tenant.id, today) >= PlanLimits.FREE_MAX_CHARGES_PER_MONTH) {
+                    // Tetos de emissão: trial 50 no período (RN-052), piso 50/mês (RN-054) —
+                    // nunca cancela as existentes; pagos não bloqueiam (RN-050)
+                    if (!limits.canEmitCharge(tenant, today)) {
                         skippedQuota++;
                         continue;
                     }
@@ -87,7 +89,7 @@ public class ChargeGenerationJob {
                     charge.description = describe(contract, competence);
                     charge.persist();
                     ChargeEvent.record(charge, "created", "system");
-                    incrementUsage(tenant.id, today);
+                    limits.incrementUsage(tenant.id, today);
                     created++;
                 }
 
@@ -118,24 +120,4 @@ public class ChargeGenerationJob {
                 + (plan != null ? " — " + plan.name : "");
     }
 
-    private long monthUsage(UUID tenantId, LocalDate today) {
-        Number count = (Number) Charge.getEntityManager()
-                .createNativeQuery("select coalesce(charges_issued,0) from usage_counter "
-                        + "where tenant_id = :tenant and month = :month")
-                .setParameter("tenant", tenantId)
-                .setParameter("month", today.withDayOfMonth(1))
-                .getResultStream().findFirst().orElse(0);
-        return count.longValue();
-    }
-
-    private void incrementUsage(UUID tenantId, LocalDate today) {
-        Charge.getEntityManager()
-                .createNativeQuery("insert into usage_counter (tenant_id, month, charges_issued) "
-                        + "values (:tenant, :month, 1) "
-                        + "on conflict (tenant_id, month) do update "
-                        + "set charges_issued = usage_counter.charges_issued + 1")
-                .setParameter("tenant", tenantId)
-                .setParameter("month", today.withDayOfMonth(1))
-                .executeUpdate();
-    }
 }

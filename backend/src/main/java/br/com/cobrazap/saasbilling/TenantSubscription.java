@@ -44,16 +44,25 @@ public class TenantSubscription extends PanacheEntityBase {
     @Column(name = "canceled_at")
     public Instant canceledAt;
 
-    /** Plano Grátis (RN-054): 50 cobranças/mês, canal assistido, sem expiração. */
+    /**
+     * Piso Grátis permanente (RN-054) — linha criada no cadastro (doc 05 §4).
+     * Franquias zeradas: RN-050/051 valem só para pagos; os tetos do trial/piso
+     * (50 no período / 10 pagadores + 50/mês) vivem em {@link PlanLimits}.
+     */
     public static TenantSubscription gratis(UUID tenantId) {
         var s = new TenantSubscription();
         s.id = UUID.randomUUID();
         s.tenantId = tenantId;
-        s.plan = "gratis";
-        s.monthlyPrice = BigDecimal.ZERO;
-        s.chargeQuota = 50;
-        s.msgFairUse = 8;
-        s.overagePrice = BigDecimal.ZERO;
+        s.applyPlan(PlanCatalog.GRATIS);
         return s;
+    }
+
+    /** Aplica os parâmetros de um plano do catálogo (assinatura/mudança de plano — RN-050). */
+    public void applyPlan(PlanCatalog p) {
+        this.plan = p.plan;
+        this.monthlyPrice = p.monthlyPrice;
+        this.chargeQuota = p.chargeQuota;
+        this.msgFairUse = p.msgFairUse;
+        this.overagePrice = p.overagePrice;
     }
 }

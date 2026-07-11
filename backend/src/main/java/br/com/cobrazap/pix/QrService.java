@@ -2,16 +2,12 @@ package br.com.cobrazap.pix;
 
 import br.com.cobrazap.billingengine.Charge;
 import br.com.cobrazap.billingengine.ChargeEvent;
-import br.com.cobrazap.shared.CryptoService;
 import br.com.cobrazap.tenancy.Tenant;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.util.UUID;
@@ -28,14 +24,16 @@ public class QrService {
     Instance<PixProvider> providers;
 
     @Inject
-    CryptoService crypto;
-
-    @Inject
-    ObjectMapper json;
+    PspCredentialsCodec credentials;
 
     /** @return copia-e-cola do QR dinâmico, ou null se o tenant não tem PSP ativo. */
     @Transactional
-    public String dynamicCopyPaste(Tenant tenant, Charge charge, BigDecimal amountToday, String payerName) {
+    public String dynamicCopyPaste(Tenant tenant, Charge charge, BigDecimal amountToday,
+                                   PixProvider.PayerRef payer) {
+        // RN-054: piso Grátis opera só com Pix estático local — nunca QR de PSP
+        if (tenant.isFreeFloor()) {
+            return null;
+        }
         PspConnection conn = PspConnection.activeOf(tenant.id);
         if (conn == null) {
             return null;
@@ -48,11 +46,11 @@ public class QrService {
         PixProvider provider = providers.stream()
                 .filter(p -> p.providerId().equals(conn.provider))
                 .findFirst().orElseThrow();
-        PixProvider.PspCredentials credentials = readCredentials(conn);
+        PixProvider.PspCredentials creds = credentials.decrypt(conn);
 
         var expires = charge.dueDate.plusMonths(1).atStartOfDay(ZoneId.of(tenant.timezone)).toInstant();
-        PixProvider.QrResult qr = provider.createDynamicQr(credentials, charge.id, amountToday,
-                payerName, expires);
+        PixProvider.QrResult qr = provider.createDynamicQr(creds, charge.id, amountToday,
+                payer, expires);
 
         if (current != null) {
             current.status = "superseded"; // reemissão com valor atualizado (RN-012)
@@ -69,13 +67,5 @@ public class QrService {
         doc.persist();
         ChargeEvent.record(charge, current == null ? "qr_issued" : "qr_reissued", "system");
         return doc.copyPaste;
-    }
-
-    public PixProvider.PspCredentials readCredentials(PspConnection conn) {
-        try {
-            return json.readValue(crypto.decrypt(conn.credentialsEnc), PixProvider.PspCredentials.class);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

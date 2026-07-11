@@ -1,5 +1,6 @@
 package br.com.cobrazap.catalog;
 
+import br.com.cobrazap.saasbilling.PlanLimits;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.MethodOrderer;
@@ -146,17 +147,37 @@ class CatalogFlowTest {
 
     @Test
     @Order(5)
-    void freePlanLimitsPayerCreation() {
-        // RN-054: plano Grátis → 30 pagadores ativos; o 31º é bloqueado com 402
-        for (int i = 2; i <= 30; i++) {
+    void freeFloorLimitsPayerCreation() {
+        // RN-054: o teto de 10 pagadores só vale no piso 'free' (pós-trial). No trial (default do
+        // cadastro) tudo é liberado — força o tenant A para o piso antes de exercer o limite.
+        forceFreeFloor("a@catalogo.test");
+
+        // Quantos pagadores ativos A já tem (testes anteriores criaram alguns)
+        int existing = given().header("Authorization", "Bearer " + tokenA)
+                .when().get("/api/v1/payers")
+                .then().statusCode(200).extract().path("size()");
+
+        for (int i = existing; i < PlanLimits.FREE_MAX_ACTIVE_PAYERS; i++) {
             given().header("Authorization", "Bearer " + tokenA).contentType(ContentType.JSON)
                     .body(Map.of("name", "Aluno " + i, "phone", "4499999" + String.format("%04d", i)))
                     .when().post("/api/v1/payers")
                     .then().statusCode(200);
         }
+        // No 11º ativo → 402 free-plan-limit (nunca apaga/afeta os existentes)
         given().header("Authorization", "Bearer " + tokenA).contentType(ContentType.JSON)
-                .body(Map.of("name", "Aluno 31", "phone", "44999990031"))
+                .body(Map.of("name", "Aluno extra", "phone", "44999990099"))
                 .when().post("/api/v1/payers")
-                .then().statusCode(402);
+                .then().statusCode(402)
+                .body("type", org.hamcrest.Matchers.containsString("free-plan-limit"));
+    }
+
+    /** Expira o trial na marra (sem esperar o job) para exercer as regras do piso. */
+    static void forceFreeFloor(String ownerEmail) {
+        io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() -> {
+            var owner = br.com.cobrazap.tenancy.AppUser.findActiveByEmail(ownerEmail);
+            br.com.cobrazap.tenancy.Tenant tenant =
+                    br.com.cobrazap.tenancy.Tenant.findById(owner.tenantId);
+            tenant.status = "free";
+        });
     }
 }

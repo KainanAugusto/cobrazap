@@ -35,16 +35,18 @@ CREATE TABLE tenant (
   name          text NOT NULL,                       -- nome fantasia (aparece nas mensagens)
   legal_name    text,
   document      text,                                -- CNPJ/CPF (dígitos)
-  segment       text,                                -- academia, escolinha, curso, clinica, outro
+  segment       text,                                -- vertical do tenant (dirige onboarding/termo); produto é horizontal
+  billing_term  text NOT NULL DEFAULT 'mensalidade',  -- termo da cobrança ({{cobranca}}): mensalidade/contribuição/taxa/parcela (V4)
   timezone      text NOT NULL DEFAULT 'America/Sao_Paulo',
-  status        text NOT NULL DEFAULT 'trial'
-                CHECK (status IN ('trial','active','past_due','blocked','suspended','churned')),
+  status        text NOT NULL DEFAULT 'trial'         -- 'trial' até expirar; 'free' = piso Grátis pós-trial (RN-054)
+                CHECK (status IN ('trial','free','active','past_due','blocked','suspended','churned')),
   send_channel  text NOT NULL DEFAULT 'assisted'
-                CHECK (send_channel IN ('assisted','automatic')),  -- RN-037 (canal de envio da régua)
-  pix_static_key text,                               -- chave Pix p/ BR Code estático (RN-039, plano Grátis)
+                CHECK (send_channel IN ('assisted','automatic')),  -- RN-037 (canal de envio da régua; automatic é opt-in)
+  pix_static_key text,                               -- chave Pix p/ BR Code estático (RN-039, trial/piso Grátis)
   settings      jsonb NOT NULL DEFAULT '{}',         -- janela de envio, tom, multa/juros default, lead_days
   onboarding    jsonb NOT NULL DEFAULT '{}',         -- progresso do wizard
-  trial_ends_at timestamptz,
+  trial_ends_at timestamptz,                         -- RN-052: preenchido no cadastro = now() + 14 dias
+  first_paid_at timestamptz,                         -- 1ª assinatura paga (conversão trial→pago; NULL enquanto trial/piso)
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now()
 );
@@ -79,8 +81,8 @@ CREATE INDEX ix_refresh_user ON refresh_token (user_id);
 CREATE TABLE psp_connection (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id       uuid NOT NULL REFERENCES tenant(id),
-  provider        text NOT NULL DEFAULT 'efi' CHECK (provider IN ('efi','asaas')),
-  credentials_enc bytea NOT NULL,                    -- client_id/secret + cert mTLS (AES-256-GCM)
+  provider        text NOT NULL DEFAULT 'asaas' CHECK (provider IN ('asaas','efi')),  -- Asaas = padrão self-service (API key); Efí = avançado (mTLS)
+  credentials_enc bytea NOT NULL,                    -- Asaas: apenas api_key; Efí: client_id/secret + cert mTLS (AES-256-GCM). Blob JSON flexível por provider
   cred_key_id     text NOT NULL,
   pix_key         text,                              -- chave Pix recebedora do tenant
   status          text NOT NULL DEFAULT 'pending'
@@ -392,7 +394,7 @@ CREATE TABLE job_run (
 CREATE TABLE tenant_subscription (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenant(id) UNIQUE,
-  plan          text NOT NULL CHECK (plan IN ('gratis','essencial','profissional','business')),  -- RN-054
+  plan          text NOT NULL CHECK (plan IN ('gratis','essencial','profissional','business')),  -- 'gratis' = piso permanente (RN-054); linha criada no cadastro
   monthly_price numeric(12,2) NOT NULL,
   charge_quota  int NOT NULL,                         -- cobranças emitidas/mês (RN-050)
   msg_fair_use  int NOT NULL,                         -- msgs por cobrança (RN-051)
@@ -450,3 +452,15 @@ CREATE TABLE holiday (
 6. **Particionamento adiado**: `message_log`/`charge_event` por range mensal quando >10M linhas; scripts prontos, não aplicados no MVP.
 7. **Exclusão de pagador é soft (`deleted_at`)** + anonimização em job (doc 08 §5): histórico financeiro precisa sobreviver para o tenant (obrigação fiscal/contratual).
 8. **BR Code estático (RN-039) não gera `pix_document`**: é derivado (chave + valor do dia) e recalculado a cada exibição — não há artefato no PSP nem `txid` conciliável. `pix_document` continua exclusivo de documentos emitidos em PSP (`cob`/`cobr`). O envio assistido fica registrado só em `message_outbox`/`message_log`.
+
+## 4. Migrações V3 e V4 (escritas; aplicadas em dev/test — pendentes em produção)
+
+> **V3 — modelo trial+piso e Asaas padrão** (`V3__reverse_trial_asaas.sql`):
+> - `tenant.status`: valor `'free'` no `CHECK` (piso Grátis pós-trial, RN-054); no cadastro, `trial_ends_at = now() + interval '14 days'` (RN-052).
+> - `tenant.first_paid_at`: nova coluna (conversão trial→pago).
+> - `psp_connection.provider`: `DEFAULT 'asaas'` e `CHECK ('asaas','efi')` — Asaas como padrão self-service; backfill de `tenant_subscription plan='gratis'`.
+> - Job diário de expiração (`TrialExpiryJob`): `trial` com `trial_ends_at < now()` e sem assinatura → `status='free'`.
+>
+> **V4 — termo de cobrança horizontal** (`V4__billing_term.sql`): `tenant.billing_term text NOT NULL DEFAULT 'mensalidade'` — a palavra da cobrança por tenant (mensalidade/contribuição/taxa/parcela), derivada do segmento no cadastro (`Segments.defaultTerm`) e editável nas configurações; consumida pelos templates via `{{cobranca}}`. Torna o produto **horizontal** sem fork de template por vertical (doc 01/02).
+>
+> Ambas já rodam em dev/test (suíte verde com `clean-at-start`); **falta aplicá-las no banco de produção**.

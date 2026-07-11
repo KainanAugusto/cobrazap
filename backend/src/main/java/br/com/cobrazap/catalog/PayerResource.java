@@ -1,10 +1,13 @@
 package br.com.cobrazap.catalog;
 
 import br.com.cobrazap.saasbilling.PlanLimits;
+import br.com.cobrazap.shared.AuditLog;
 import br.com.cobrazap.shared.ProblemException;
 import br.com.cobrazap.shared.TenantContext;
 import io.quarkus.security.Authenticated;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.persistence.Tuple;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -42,6 +45,9 @@ public class PayerResource {
 
     @Inject
     ImportService imports;
+
+    @Inject
+    PayerAnonymizer anonymizer;
 
     public record PayerRequest(
             @NotBlank @Size(max = 120) String name,
@@ -131,6 +137,71 @@ public class PayerResource {
         }
         payer.deletedAt = Instant.now();
         return Map.of("deleted", true);
+    }
+
+    /** LGPD (doc 08 §2): exporta os dados do pagador em JSON — direito de acesso/portabilidade. */
+    @GET
+    @Path("/{id}/export")
+    @RolesAllowed({"owner", "manager"})
+    @Transactional
+    public Map<String, Object> export(@PathParam("id") UUID id) {
+        Payer payer = Payer.find("tenantId = ?1 and id = ?2", ctx.tenantId(), id).firstResult();
+        if (payer == null) {
+            throw new ProblemException(404, "payer-not-found", "Pagador não encontrado", "");
+        }
+        var em = Payer.getEntityManager();
+        List<Map<String, Object>> charges = em.createNativeQuery(
+                        "select competence, base_amount, adjustment, fine_amount, interest_amount, "
+                                + "paid_amount, due_date, status, paid_at, description "
+                                + "from charge where tenant_id = :t and payer_id = :p order by due_date", Tuple.class)
+                .setParameter("t", ctx.tenantId()).setParameter("p", id).getResultList()
+                .stream().map(r -> tupleToMap((Tuple) r)).toList();
+        List<Map<String, Object>> payments = em.createNativeQuery(
+                        "select pay.amount, pay.method, pay.received_at from payment pay "
+                                + "join charge c on c.id = pay.charge_id "
+                                + "where c.tenant_id = :t and c.payer_id = :p order by pay.received_at", Tuple.class)
+                .setParameter("t", ctx.tenantId()).setParameter("p", id).getResultList()
+                .stream().map(r -> tupleToMap((Tuple) r)).toList();
+        List<Map<String, Object>> messages = em.createNativeQuery(
+                        "select direction, channel, template_key, body_preview, delivery, created_at "
+                                + "from message_log where tenant_id = :t and payer_id = :p order by created_at", Tuple.class)
+                .setParameter("t", ctx.tenantId()).setParameter("p", id).getResultList()
+                .stream().map(r -> tupleToMap((Tuple) r)).toList();
+
+        List<Map<String, Object>> contracts = Contract.<Contract>list("tenantId = ?1 and payerId = ?2",
+                        ctx.tenantId(), id).stream()
+                .map(c -> Map.<String, Object>of("plan_id", c.planId, "amount", c.amount,
+                        "due_day", c.dueDay, "start_date", c.startDate, "status", c.status))
+                .toList();
+
+        AuditLog.record(ctx.tenantId(), ctx.userId(), "payer.export", "payer", id);
+        var out = new java.util.LinkedHashMap<String, Object>();
+        out.put("payer", toJson(payer));
+        out.put("contracts", contracts);
+        out.put("charges", charges);
+        out.put("payments", payments);
+        out.put("messages", messages);
+        out.put("exported_at", Instant.now());
+        return out;
+    }
+
+    /** LGPD (doc 08 §2): anonimiza o pagador mantendo os fatos financeiros (retenção legal). */
+    @POST
+    @Path("/{id}/anonymize")
+    @RolesAllowed({"owner", "manager"})
+    @Transactional
+    public Map<String, Object> anonymize(@PathParam("id") UUID id) {
+        anonymizer.anonymize(ctx.tenantId(), id);
+        AuditLog.record(ctx.tenantId(), ctx.userId(), "payer.anonymize", "payer", id);
+        return Map.of("anonymized", true);
+    }
+
+    private static Map<String, Object> tupleToMap(Tuple row) {
+        var map = new java.util.LinkedHashMap<String, Object>();
+        for (var el : row.getElements()) {
+            map.put(el.getAlias(), row.get(el.getAlias()));
+        }
+        return map;
     }
 
     private Payer required(UUID id) {

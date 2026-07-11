@@ -3,7 +3,6 @@ package br.com.cobrazap.messaging;
 import br.com.cobrazap.billingengine.Charge;
 import br.com.cobrazap.billingengine.ChargePricing;
 import br.com.cobrazap.catalog.Payer;
-import br.com.cobrazap.pix.StaticBrCode;
 import br.com.cobrazap.shared.ProblemException;
 import br.com.cobrazap.shared.TenantContext;
 import br.com.cobrazap.tenancy.Tenant;
@@ -50,7 +49,7 @@ public class SendTaskResource {
     ChargePricing pricing; // memória de cálculo compartilhada (valor atualizado do dia)
 
     @Inject
-    br.com.cobrazap.pix.QrService qrService;
+    PixResolver pixResolver;
 
     @GET
     public List<Map<String, Object>> today() {
@@ -158,14 +157,17 @@ public class SendTaskResource {
             Charge charge = Charge.findById(task.chargeId);
             BigDecimal total = pricing.currentTotal(charge, today);
             MessageTemplate template = MessageTemplate.of(tenant.id, task.templateKey);
-            String body = template != null ? template.body : "{{nome}}, sua mensalidade de {{valor}} "
+            String body = template != null ? template.body : "{{nome}}, sua {{cobranca}} de {{valor}} "
                     + "vence dia {{vencimento}}. Pix: {{pix}} — {{negocio}}";
             String pix = body.contains("{{pix}}") ? pixOf(tenant, charge, total, payer) : "";
+            String term = tenant.billingTerm == null || tenant.billingTerm.isBlank()
+                    ? "cobrança" : tenant.billingTerm;
             if (!message.isEmpty()) {
                 message.append("\n\n");
             }
             message.append(body
                     .replace("{{nome}}", firstName(payer.name))
+                    .replace("{{cobranca}}", term)
                     .replace("{{valor}}", "R$ " + total.toPlainString().replace(".", ","))
                     .replace("{{vencimento}}", charge.dueDate.format(BR_DATE))
                     .replace("{{competencia}}", charge.competence != null
@@ -179,16 +181,7 @@ public class SendTaskResource {
 
     /** RN-039: QR dinâmico assume quando há PSP conectado; senão BR Code estático da chave do tenant. */
     private String pixOf(Tenant tenant, Charge charge, BigDecimal amount, Payer payer) {
-        String dynamic = qrService.dynamicCopyPaste(tenant, charge, amount, payer.name);
-        if (dynamic != null) {
-            return dynamic;
-        }
-        if (tenant.pixStaticKey == null || tenant.pixStaticKey.isBlank()) {
-            throw new ProblemException(409, "pix-key-missing", "Chave Pix não configurada",
-                    "Configure sua chave Pix em Configurações para gerar o copia e cola (RN-039).");
-        }
-        return StaticBrCode.generate(tenant.pixStaticKey, amount, tenant.name,
-                "BRASIL", "CZP" + payer.id.toString().replace("-", "").substring(0, 20));
+        return pixResolver.copyPaste(tenant, charge, amount, payer);
     }
 
     static String waLink(String phoneE164, String message) {

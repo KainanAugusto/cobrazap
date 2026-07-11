@@ -7,16 +7,16 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Adapter Efí (doc 07 §1.2) — OAuth mTLS + /v2/cob + webhooks.
- * Estado atual: esqueleto da Fase 3. A implementação HTTP real entra com o
- * sandbox Efí do fundador (pré-requisito do doc 09 §1: conta criada + credenciais
- * da aplicação Pix). Testes usam mock da SPI até lá (doc 09 §4: WireMock nos adapters).
+ * Adapter Efí (doc 07 §1.2) — opção avançada (OAuth mTLS + /v2/cob + webhooks).
+ * Entra depois do Asaas, como 2º adapter validando a abstração da SPI (doc 07 §1.3).
+ * A implementação HTTP real depende do sandbox Efí do fundador (doc 09 §1: conta +
+ * certificado P12). Testes usam mock da SPI até lá (doc 09 §4).
  */
 @ApplicationScoped
 public class EfiPixProvider implements PixProvider {
 
     private static final String PENDING =
-            "Adapter Efí em homologação — conecte quando o sandbox estiver configurado (doc 09 §1).";
+            "Adapter Efí (avançado) em homologação — use Asaas ou configure o sandbox Efí (doc 09 §1).";
 
     @Override
     public String providerId() {
@@ -30,7 +30,7 @@ public class EfiPixProvider implements PixProvider {
 
     @Override
     public QrResult createDynamicQr(PspCredentials credentials, UUID chargeId, BigDecimal amount,
-                                    String payerName, Instant expiresAt) {
+                                    PayerRef payer, Instant expiresAt) {
         throw new UnsupportedOperationException(PENDING);
     }
 

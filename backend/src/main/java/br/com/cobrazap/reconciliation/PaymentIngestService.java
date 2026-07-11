@@ -26,7 +26,25 @@ public class PaymentIngestService {
 
     private static final Logger LOG = Logger.getLogger(PaymentIngestService.class);
 
-    public record PixReceived(String e2eid, String txid, BigDecimal amount, Instant receivedAt) {
+    public enum Source { WEBHOOK, RECONCILIATION }
+
+    public record PixReceived(String e2eid, String txid, BigDecimal amount, Instant receivedAt,
+                              String provider, Source source) {
+
+        /** Recebido por webhook de um PSP (Asaas/Efí). */
+        public static PixReceived fromWebhook(String provider, String e2eid, String txid,
+                                              BigDecimal amount, Instant receivedAt) {
+            return new PixReceived(e2eid, txid, amount, receivedAt, provider, Source.WEBHOOK);
+        }
+
+        /** Detectado pela reconciliação diária (RN-040) — sem e2eid. */
+        public static PixReceived fromReconciliation(String provider, String txid, BigDecimal amount) {
+            return new PixReceived(null, txid, amount, null, provider, Source.RECONCILIATION);
+        }
+
+        String actor() {
+            return source == Source.RECONCILIATION ? "system:reconciliation" : "webhook:" + provider;
+        }
     }
 
     /** @return true se aplicou; false se ignorado (duplicado/txid desconhecido). */
@@ -68,7 +86,9 @@ public class PaymentIngestService {
         charge.paidAt = payment.receivedAt;
         charge.via = "pix_qr";
         charge.status = today.isAfter(charge.dueDate) ? "paid_late" : "paid";
-        ChargeEvent.record(charge, "payment_received:webhook", "webhook:efi");
+        String eventName = pix.source() == Source.RECONCILIATION
+                ? "payment_received:reconciliation" : "payment_received:webhook";
+        ChargeEvent.record(charge, eventName, pix.actor());
 
         long canceled = MessageOutbox.cancelPendingOf(charge.id); // RN-031
         enqueueReceipt(tenant, charge);                            // RN-043

@@ -14,16 +14,16 @@
 
 ## 2. Direitos do titular e retenção
 
-- Fluxos no painel (o tenant executa; nós provemos a ferramenta): exportar dados do pagador (JSON/CSV), corrigir, excluir/anonimizar.
-- **Exclusão com conflito de retenção**: histórico de cobrança/pagamento é obrigação legal/contratual → anonimizar o pagador (nome → "Titular removido", telefone/CPF/e-mail apagados, mensagens apagadas) mantendo os fatos financeiros (valores/datas). Implementado como job `payer-anonymize`.
+- Fluxos no painel (o tenant executa; nós provemos a ferramenta): exportar dados do pagador (JSON), corrigir, excluir/anonimizar. **Implementado:** `GET /api/v1/payers/{id}/export` (acesso/portabilidade) e `POST /api/v1/payers/{id}/anonymize` — ambos owner/manager, auditados (`audit_log`), com isolamento por tenant (RN-061).
+- **Exclusão com conflito de retenção**: histórico de cobrança/pagamento é obrigação legal/contratual → anonimizar o pagador (nome → "Titular removido", telefone/CPF/e-mail/observações apagados, conteúdo das mensagens apagado) mantendo os fatos financeiros (valores/datas). **Implementado** em `PayerAnonymizer` (`payer-anonymize`): scrub de PII + `deleted_at` + opt-out, preservando `charge`/`payment`.
 - Retenção default: mensagens 12 meses (config 3–24); dados financeiros 5 anos; logs de acesso 6 meses (Marco Civil).
 - Cancelamento do tenant: exportação completa disponível 90 dias (RN-053), depois anonimização/expurgo total agendado.
 - Incidente com dado pessoal: comunicar ANPD e titulares em **até 3 dias úteis** (Resolução ANPD); runbook em §6.
 
 ## 3. Criptografia e segredos
 
-- **Em trânsito**: TLS 1.2+ em tudo; mTLS com Efí (exigência do PSP).
-- **Em repouso**: disco cifrado na VPS (LUKS) + colunas sensíveis com **AES-256-GCM** aplicado na aplicação: `psp_connection.credentials_enc` (client secret + P12), `whatsapp_connection.credentials_enc` (token). Chave-mestra via variável de ambiente injetada por SOPS+age (nunca no git, nunca no banco); `cred_key_id` permite rotação (rotina semestral: recifrar com chave nova).
+- **Em trânsito**: TLS 1.2+ em tudo; mTLS apenas quando o tenant usa Efí (exigência daquele PSP); Asaas (padrão) é REST/TLS com API key no header.
+- **Em repouso**: disco cifrado na VPS (LUKS) + colunas sensíveis com **AES-256-GCM** aplicado na aplicação: `psp_connection.credentials_enc` (**API key** do Asaas — padrão; ou client secret + P12 do Efí — avançado), `whatsapp_connection.credentials_enc` (token). Chave-mestra via variável de ambiente injetada por SOPS+age (nunca no git, nunca no banco); `cred_key_id` permite rotação (rotina semestral: recifrar com chave nova).
 - Senhas: argon2id (parâmetros OWASP); reset por token de uso único 30 min.
 - Backups cifrados (age) antes do upload para B2/S3; teste de restore mensal.
 
@@ -33,7 +33,7 @@
 |---|---|
 | Isolamento multi-tenant | `tenant_id` do JWT em TODA query (filtro Hibernate + teste de CI que tenta acesso cruzado em cada endpoint) |
 | Autorização por papel | anotações por endpoint (RN-060); testes por papel |
-| Webhooks | Meta: HMAC `X-Hub-Signature-256`; Efí: mTLS/IP allowlist + validação de `txid` conhecido; dedupe por evento |
+| Webhooks | Meta: HMAC `X-Hub-Signature-256`; PSP: token/assinatura do provedor (Asaas) ou mTLS/IP allowlist (Efí) + validação de `txid` conhecido; dedupe por evento |
 | Links públicos (`/join/{token}`) | token ≥128 bits aleatórios, expiração, sem enumeração, rate limit por IP, dados mínimos exibidos (primeiro nome + valor) |
 | Rate limiting | por IP (login: 5/min) e por tenant (API: 60/min); bloqueio progressivo |
 | Injeção/XSS | queries parametrizadas (Panache), sanitização de variáveis de template, CSP no painel |

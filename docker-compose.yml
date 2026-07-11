@@ -38,6 +38,15 @@ services:
       JWT_PRIVATE_KEY_LOCATION: /secrets/jwt/privateKey.pem
       # Local/dev: chave fixa. Em VPS de produção, gere a sua: openssl rand -base64 32
       CRYPTO_MASTER_KEY: ${CRYPTO_MASTER_KEY:-Z96AiMPPAclDWrPCC3Fs5GfR0hXqcIEH8Hwb1qUZ0EI=}
+      # PSP Pix (doc 07 §1): Asaas padrão. Sandbox por default; produção troca a URL.
+      ASAAS_BASE_URL: ${ASAAS_BASE_URL:-https://api-sandbox.asaas.com/v3}
+      ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
+      # URL pública alcançável pelo Asaas/Meta p/ os webhooks (em VPS: domínio público)
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8081}
+      # WhatsApp Meta Cloud API (doc 07 §2): envio automático opcional
+      META_GRAPH_BASE_URL: ${META_GRAPH_BASE_URL:-https://graph.facebook.com/v21.0}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-cobrazap-dev-verify}
+      META_APP_SECRET: ${META_APP_SECRET:-}
     volumes:
       - ./docker/secrets/jwt:/secrets/jwt:ro
     depends_on:

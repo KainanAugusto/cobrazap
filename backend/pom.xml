@@ -108,6 +108,13 @@
             <version>1.8.4</version>
             <scope>test</scope>
         </dependency>
+        <!-- Stub HTTP p/ testar o adapter Asaas (REST v3) sem sandbox (doc 09 §4) -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock</artifactId>
+            <version>3.9.1</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

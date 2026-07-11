@@ -19,45 +19,48 @@ public class TenantDefaults {
             7, "overdue_3",
             15, "pre_suspension");
 
+    // Textos neutros por vertical: {{cobranca}} resolve para o termo do tenant (mensalidade/
+    // contribuição/taxa…) — doc 01/07. A consequência do atraso é a política do tenant (RN-030),
+    // não "suspensão de serviço" (que só fazia sentido em academia).
     private static final Map<String, String> DEFAULT_BODIES = Map.of(
             "reminder_d3", """
-                    Olá, {{nome}}! 😊 Passando para lembrar: sua mensalidade de {{competencia}} \
+                    Olá, {{nome}}! 😊 Passando para lembrar: sua {{cobranca}} de {{competencia}} \
                     ({{valor}}) vence dia {{vencimento}}. Para pagar agora, é só copiar o Pix abaixo:
 
                     {{pix}}
 
                     Qualquer dúvida, é só responder por aqui. — {{negocio}}""",
             "due_today", """
-                    Olá, {{nome}}! Sua mensalidade de {{competencia}} ({{valor}}) vence HOJE. \
+                    Olá, {{nome}}! Sua {{cobranca}} de {{competencia}} ({{valor}}) vence HOJE. \
                     Pague em segundos com o Pix copia e cola:
 
                     {{pix}}
 
                     Obrigado! — {{negocio}}""",
             "overdue_1", """
-                    Oi, {{nome}}, tudo bem? Sua mensalidade de {{competencia}} venceu ontem. \
+                    Oi, {{nome}}, tudo bem? Sua {{cobranca}} de {{competencia}} venceu ontem. \
                     Se já pagou, desconsidere esta mensagem 🙏 Senão, aqui está o Pix atualizado ({{valor}}):
 
                     {{pix}}
 
                     — {{negocio}}""",
             "overdue_2", """
-                    {{nome}}, sua mensalidade de {{competencia}} está em aberto ({{valor}}, \
+                    {{nome}}, sua {{cobranca}} de {{competencia}} está em aberto ({{valor}}, \
                     com os acréscimos previstos). Pague com o Pix abaixo e fica tudo certo:
 
                     {{pix}}
 
                     Precisa negociar? Responda esta mensagem. — {{negocio}}""",
             "overdue_3", """
-                    {{nome}}, ainda não identificamos o pagamento da mensalidade de {{competencia}} \
-                    ({{valor}}). Para evitar a suspensão do serviço, regularize com o Pix:
+                    {{nome}}, ainda não identificamos o pagamento da {{cobranca}} de {{competencia}} \
+                    ({{valor}}). Para regularizar, é só usar o Pix abaixo:
 
                     {{pix}}
 
                     Se precisar conversar, estamos aqui. — {{negocio}}""",
             "pre_suspension", """
-                    {{nome}}, este é o último aviso antes da suspensão: a mensalidade de {{competencia}} \
-                    ({{valor}}) está aberta há 15 dias. Regularize hoje:
+                    {{nome}}, este é um último lembrete: a {{cobranca}} de {{competencia}} \
+                    ({{valor}}) está aberta há 15 dias. Regularize hoje para evitar transtornos:
 
                     {{pix}}
 

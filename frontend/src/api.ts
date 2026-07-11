@@ -16,21 +16,26 @@ export function setTokens(t: Tokens | null) {
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** sufixo do `type` RFC 7807 (ex.: 'free-plan-limit', 'trial-expired') — dirige CTAs contextuais. */
+  type: string
+  constructor(status: number, message: string, type = '') {
     super(message)
     this.status = status
+    this.type = type
   }
 }
 
 async function parseProblem(res: Response): Promise<never> {
   let detail = `Erro ${res.status}`
+  let type = ''
   try {
     const body = await res.json()
     detail = body.detail || body.title || detail
+    type = typeof body.type === 'string' ? body.type : ''
   } catch {
     /* corpo não-JSON */
   }
-  throw new ApiError(res.status, detail)
+  throw new ApiError(res.status, detail, type)
 }
 
 async function tryRefresh(): Promise<boolean> {
@@ -102,14 +107,98 @@ export function logout() {
   setTokens(null)
 }
 
+export type TenantStatus = 'trial' | 'free' | 'active' | 'past_due' | 'blocked' | 'suspended' | 'churned'
+
 export type Me = {
   user: { id: string; name: string; email: string; role: string }
   tenant: {
     id: string
     name: string
     segment: string
-    status: string
-    send_channel: string
+    status: TenantStatus
+    send_channel: 'assisted' | 'automatic'
     timezone: string
+    trial_ends_at: string | null
+    trial_days_left: number | null
   }
+}
+
+export type PspStatus = {
+  connected: boolean
+  provider?: string
+  status?: string
+  pix_key?: string | null
+  last_check_at?: string | null
+  last_error?: string | null
+}
+
+export type AsaasConnect = { provider: 'asaas'; api_key: string; pix_key: string }
+export type EfiConnect = {
+  provider: 'efi'
+  client_id: string
+  client_secret: string
+  cert_p12_base64?: string
+  pix_key: string
+}
+
+export function getPspStatus() {
+  return api<PspStatus>('/connections/psp')
+}
+
+/** Conecta o PSP (Asaas = só API key; Efí = client_id/secret + P12). Faz health check no servidor. */
+export function connectPsp(req: AsaasConnect | EfiConnect) {
+  return api<PspStatus>('/connections/psp', { method: 'POST', body: JSON.stringify(req) })
+}
+
+export function testPsp() {
+  return api<PspStatus>('/connections/psp/test', { method: 'POST' })
+}
+
+export type WhatsappStatus = {
+  connected: boolean
+  status?: string
+  phone_e164?: string | null
+  quality_rating?: string | null
+}
+
+export function getWhatsappStatus() {
+  return api<WhatsappStatus>('/connections/whatsapp')
+}
+
+export function connectWhatsapp(req: {
+  phoneE164: string
+  wabaId: string
+  phoneNumberId: string
+  accessToken: string
+}) {
+  return api<WhatsappStatus>('/connections/whatsapp', { method: 'POST', body: JSON.stringify(req) })
+}
+
+/** RN-037/038: liga/desliga o envio automático (exige Cloud API conectada e plano pago). */
+export function setSendChannel(sendChannel: 'assisted' | 'automatic') {
+  return api<{ send_channel: string }>('/tenant/settings', {
+    method: 'PUT',
+    body: JSON.stringify({ sendChannel }),
+  })
+}
+
+export type Reply = {
+  id: string
+  payer: { id: string; name: string; phone_e164: string } | null
+  charge_id: string | null
+  body: string
+  status: string
+  promise_date: string | null
+  created_at: string
+}
+
+export function getReplies() {
+  return api<Reply[]>('/replies')
+}
+
+export function handleReply(id: string, resolution: 'paid' | 'promise' | 'other', promiseDate?: string) {
+  return api<Reply>(`/replies/${id}/handle`, {
+    method: 'POST',
+    body: JSON.stringify({ resolution, promiseDate }),
+  })
 }

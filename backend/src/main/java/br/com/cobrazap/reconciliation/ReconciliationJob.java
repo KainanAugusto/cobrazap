@@ -4,7 +4,7 @@ import br.com.cobrazap.billingengine.Charge;
 import br.com.cobrazap.pix.PixDocument;
 import br.com.cobrazap.pix.PixProvider;
 import br.com.cobrazap.pix.PspConnection;
-import br.com.cobrazap.pix.QrService;
+import br.com.cobrazap.pix.PspCredentialsCodec;
 import br.com.cobrazap.shared.JobRun;
 import io.quarkus.redis.datasource.RedisDataSource;
 import io.quarkus.redis.datasource.value.SetArgs;
@@ -33,7 +33,7 @@ public class ReconciliationJob {
     Instance<PixProvider> providers;
 
     @Inject
-    QrService qrService;
+    PspCredentialsCodec credentials;
 
     @Inject
     PaymentIngestService ingest;
@@ -73,11 +73,11 @@ public class ReconciliationJob {
                     continue;
                 }
                 checked++;
-                var status = provider.fetchDocStatus(qrService.readCredentials(conn), doc.txid);
+                var status = provider.fetchDocStatus(credentials.decrypt(conn), doc.txid);
                 if (status == PixProvider.DocStatus.SETTLED) {
                     // Pago "por fora" do webhook: aplica sem e2eid (evento marca a origem)
-                    boolean applied = ingest.apply(new PaymentIngestService.PixReceived(
-                            null, doc.txid, doc.amount, null));
+                    boolean applied = ingest.apply(PaymentIngestService.PixReceived
+                            .fromReconciliation(conn.provider, doc.txid, doc.amount));
                     if (applied) {
                         settled++;
                     }

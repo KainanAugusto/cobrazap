@@ -20,7 +20,7 @@ public class PspConnection extends PanacheEntityBase {
     @Column(name = "tenant_id")
     public UUID tenantId;
 
-    public String provider = "efi";
+    public String provider = "asaas";
 
     @Column(name = "credentials_enc")
     public byte[] credentialsEnc;

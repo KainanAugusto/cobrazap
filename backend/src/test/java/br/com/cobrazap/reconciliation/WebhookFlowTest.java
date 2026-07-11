@@ -54,9 +54,9 @@ class WebhookFlowTest {
                 .when().post("/api/v1/auth/register")
                 .then().statusCode(200).extract().path("access_token");
 
-        // PSP conectado (fake) — sem chave estática: prova que o dinâmico assume
-        auth().body(Map.of("provider", "efi", "clientId", "sandbox-client-id",
-                        "clientSecret", "s3cr3t", "pixKey", "webhook@teste.com"))
+        // PSP Asaas conectado (fake) — sem chave estática: prova que o dinâmico assume
+        auth().body(Map.of("provider", "asaas", "api_key", "sandbox-asaas-key",
+                        "pix_key", "webhook@teste.com"))
                 .when().post("/api/v1/connections/psp")
                 .then().statusCode(200).body("connected", equalTo(true));
 
@@ -93,15 +93,33 @@ class WebhookFlowTest {
 
     @Test
     @Order(2)
-    void webhookSettlesChargeAndStopsDunning() {
+    void nonSettlementEventDoesNotSettle() {
+        // Evento Asaas que NÃO é pagamento (ex.: OVERDUE) para um txid conhecido não pode dar baixa
         String payload = """
-                {"pix":[{"endToEndId":"E00000000202607100001","txid":"%s",
-                         "valor":"200.00","horario":"2026-07-10T12:00:00-03:00"}]}
+                {"event":"PAYMENT_OVERDUE","payment":{"id":"%s","value":200.00,"status":"OVERDUE"}}
+                """.formatted(txid);
+        given().contentType(ContentType.JSON).body(payload)
+                .when().post("/webhooks/asaas/pix")
+                .then().statusCode(200);
+
+        // Cobrança segue em aberto (não 'paid') — o PAYMENT_RECEIVED legítimo virá depois
+        auth().when().get("/api/v1/charges/" + chargeId)
+                .then().statusCode(200)
+                .body("status", org.hamcrest.Matchers.not(equalTo("paid")));
+    }
+
+    @Test
+    @Order(3)
+    void webhookSettlesChargeAndStopsDunning() {
+        // Payload no formato Asaas: evento único com o payment (id = txid do QR dinâmico)
+        String payload = """
+                {"event":"PAYMENT_RECEIVED","payment":{"id":"%s","value":200.00,
+                 "status":"RECEIVED","paymentDate":"2026-07-10"}}
                 """.formatted(txid);
 
-        // Webhook é público (mTLS na borda) — sem Authorization
+        // Webhook é público (token do PSP validado na borda) — sem Authorization
         given().contentType(ContentType.JSON).body(payload)
-                .when().post("/webhooks/efi/pix")
+                .when().post("/webhooks/asaas/pix")
                 .then().statusCode(200);
 
         auth().when().get("/api/v1/charges/" + chargeId)
@@ -119,28 +137,28 @@ class WebhookFlowTest {
     }
 
     @Test
-    @Order(3)
+    @Order(4)
     void webhookReplayDoesNotDuplicate() {
         String payload = """
-                {"pix":[{"endToEndId":"E00000000202607100001","txid":"%s",
-                         "valor":"200.00","horario":"2026-07-10T12:00:00-03:00"}]}
+                {"event":"PAYMENT_CONFIRMED","payment":{"id":"%s","value":200.00,
+                 "status":"CONFIRMED","paymentDate":"2026-07-10"}}
                 """.formatted(txid);
         given().contentType(ContentType.JSON).body(payload)
-                .when().post("/webhooks/efi/pix")
+                .when().post("/webhooks/asaas/pix")
                 .then().statusCode(200);
 
-        // Valor pago inalterado — nenhuma baixa duplicada (RN-040)
+        // Valor pago inalterado — nenhuma baixa duplicada (RN-040: dedupe por provider+external_id)
         auth().when().get("/api/v1/charges/" + chargeId)
                 .then().statusCode(200)
                 .body("amounts.paid", equalTo("200.00"));
     }
 
     @Test
-    @Order(4)
+    @Order(5)
     void unknownTxidIsStoredForInvestigation() {
         given().contentType(ContentType.JSON)
-                .body("{\"pix\":[{\"endToEndId\":\"E-DESCONHECIDO-1\",\"txid\":\"NAOEXISTE\",\"valor\":\"9.99\"}]}")
-                .when().post("/webhooks/efi/pix")
+                .body("{\"event\":\"PAYMENT_RECEIVED\",\"payment\":{\"id\":\"pay_NAOEXISTE\",\"value\":9.99}}")
+                .when().post("/webhooks/asaas/pix")
                 .then().statusCode(200); // nunca 500 — evento fica registrado p/ reconciliação
     }
 }

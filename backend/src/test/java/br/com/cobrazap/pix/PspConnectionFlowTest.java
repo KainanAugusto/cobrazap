@@ -42,48 +42,63 @@ class PspConnectionFlowTest {
 
     @Test
     @Order(1)
-    void connectStoresEncryptedAndValidatesViaProvider() {
+    void connectAsaasStoresEncryptedAndValidatesViaProvider() {
         token = given().contentType(ContentType.JSON)
                 .body(Map.of("tenantName", "Academia PSP", "name", "Owner",
                         "email", "psp@teste.com", "password", "senha-12345"))
                 .when().post("/api/v1/auth/register")
                 .then().statusCode(200).extract().path("access_token");
 
-        // Credencial aceita pelo provider (fake) → status ok
+        // Asaas (padrão): só a API key (sem certificado) → status ok
         given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
-                .body(Map.of("provider", "efi", "clientId", "sandbox-client-id",
-                        "clientSecret", "s3cr3t", "pixKey", "psp@teste.com"))
+                .body(Map.of("provider", "asaas", "api_key", "sandbox-asaas-key",
+                        "pix_key", "psp@teste.com"))
                 .when().post("/api/v1/connections/psp")
                 .then().statusCode(200)
                 .body("connected", equalTo(true))
+                .body("provider", equalTo("asaas"))
                 .body("status", equalTo("ok"));
 
-        // Credencial rejeitada → status error (sem vazar segredo)
+        // API key sem valor → 422 (validação por provider)
         given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
-                .body(Map.of("provider", "efi", "clientId", "errado",
-                        "clientSecret", "x", "pixKey", "psp@teste.com"))
+                .body(Map.of("provider", "asaas", "pix_key", "psp@teste.com"))
                 .when().post("/api/v1/connections/psp")
-                .then().statusCode(200)
-                .body("connected", equalTo(false))
-                .body("status", equalTo("error"));
+                .then().statusCode(422);
     }
 
     @Test
     @Order(2)
-    void credentialsAreNeverStoredInPlaintext() {
-        PspConnection conn = PspConnection.find("provider", "efi").firstResult();
+    void invalidApiKeyMarksErrorWithoutLeakingSecret() {
+        given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
+                .body(Map.of("provider", "asaas", "api_key", "chave-errada-999",
+                        "pix_key", "psp@teste.com"))
+                .when().post("/api/v1/connections/psp")
+                .then().statusCode(200)
+                .body("connected", equalTo(false))
+                .body("status", equalTo("error"));
+
+        PspConnection conn = PspConnection.find("provider", "asaas").firstResult();
         String raw = new String(conn.credentialsEnc, java.nio.charset.StandardCharsets.ISO_8859_1);
-        org.junit.jupiter.api.Assertions.assertFalse(raw.contains("s3cr3t"),
+        org.junit.jupiter.api.Assertions.assertFalse(raw.contains("chave-errada-999"),
                 "credencial em claro no banco é inaceitável (doc 08 §3)");
         assertEquals(CryptoService.CURRENT_KEY_ID, conn.credKeyId);
     }
 
     @Test
     @Order(3)
+    void efiRequiresClientCredentials() {
+        // Efí (avançado): api_key não basta — exige client_id/secret
+        given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
+                .body(Map.of("provider", "efi", "api_key", "x", "pix_key", "psp@teste.com"))
+                .when().post("/api/v1/connections/psp")
+                .then().statusCode(422);
+    }
+
+    @Test
+    @Order(4)
     void unknownProviderIsRejected() {
         given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
-                .body(Map.of("provider", "banco-do-ze", "clientId", "a",
-                        "clientSecret", "b", "pixKey", "c"))
+                .body(Map.of("provider", "banco-do-ze", "api_key", "a", "pix_key", "c"))
                 .when().post("/api/v1/connections/psp")
                 .then().statusCode(422);
     }

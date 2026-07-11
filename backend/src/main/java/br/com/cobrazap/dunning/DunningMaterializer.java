@@ -4,6 +4,8 @@ import br.com.cobrazap.billingengine.Charge;
 import br.com.cobrazap.billingengine.ChargeEvent;
 import br.com.cobrazap.catalog.Payer;
 import br.com.cobrazap.messaging.MessageOutbox;
+import br.com.cobrazap.messaging.PayerReply;
+import br.com.cobrazap.messaging.WhatsappConnection;
 import br.com.cobrazap.shared.JobRun;
 import br.com.cobrazap.tenancy.Tenant;
 import io.quarkus.redis.datasource.RedisDataSource;
@@ -53,13 +55,19 @@ public class DunningMaterializer {
         int materialized = 0;
         int skippedOptOut = 0;
         try {
-            for (Tenant tenant : Tenant.<Tenant>list("status in ('trial','active','past_due')")) {
+            // 'free' incluso: a régua assistida é o núcleo do piso Grátis (RN-054/037)
+            for (Tenant tenant : Tenant.<Tenant>list("status in ('trial','free','active','past_due')")) {
                 ZoneId zone = ZoneId.of(tenant.timezone);
                 LocalDate today = LocalDate.now(zone);
                 DunningPolicy policy = DunningPolicy.defaultOf(tenant.id);
                 if (policy == null) {
                     continue;
                 }
+                // RN-037: canal automático (Cloud API conectada) → passo nasce 'scheduled' p/ o sender;
+                // caso contrário 'awaiting_manual' (lista do dia). Piso/free nunca é automático.
+                boolean automatic = "automatic".equals(tenant.sendChannel)
+                        && WhatsappConnection.connectedOf(tenant.id) != null;
+                String initialStatus = automatic ? "scheduled" : "awaiting_manual";
                 for (DunningStep step : DunningStep.enabledOf(policy.id)) {
                     // Cobranças cujo passo cai hoje: due_date = hoje - offset
                     LocalDate dueDateForStep = today.minusDays(step.offsetDays);
@@ -78,6 +86,10 @@ public class DunningMaterializer {
                             skippedOptOut++; // RN-033
                             continue;
                         }
+                        // RN-035: promessa de pagamento em aberto silencia a régua daquele pagador
+                        if (PayerReply.hasActivePromise(tenant.id, payer.id, today)) {
+                            continue;
+                        }
                         MessageOutbox task = new MessageOutbox();
                         task.id = UUID.randomUUID();
                         task.tenantId = tenant.id;
@@ -85,7 +97,7 @@ public class DunningMaterializer {
                         task.chargeId = charge.id;
                         task.templateKey = step.templateKey;
                         task.scheduledFor = today.atTime(LocalTime.of(8, 30)).atZone(zone).toInstant();
-                        task.status = "awaiting_manual"; // RN-037 (canal automatic usa 'scheduled')
+                        task.status = initialStatus; // RN-037: 'scheduled' (automático) ou 'awaiting_manual'
                         task.persist();
                         materialized++;
 

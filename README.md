@@ -1,12 +1,12 @@
 # CobraZap
 
-> **Sua mensalidade cai na conta sozinha. E quem atrasa, o CobraZap cobra por você — educadamente, no WhatsApp.**
+> **Pare de correr atrás de quem deve. O CobraZap cobra por você — educadamente, no WhatsApp — e o dinheiro cai na conta sozinho.**
 
-SaaS de cobrança recorrente para negócios de mensalidade (academias, escolinhas, cursos, clínicas, studios): adesão ao **Pix Automático** (débito automático via Pix, sem taxa de cartão), fallback com QR Pix dinâmico, e **régua de cobrança automática no WhatsApp** — lembrete antes, cobrança no dia, insistência educada depois, recibo na hora do pagamento.
+**Plataforma de automação de cobrança recorrente via WhatsApp** para **qualquer negócio que recebe pagamentos periódicos** e hoje cobra na mão (academia, escola, clínica, curso, estúdio, coworking, prestador de serviço, condomínio, associação, igreja…). Vende **tempo e tranquilidade** (parar de lembrar, parar de constranger) além da receita recuperada. Produto **horizontal** (núcleo agnóstico de vertical; só o termo da cobrança muda — mensalidade/contribuição/taxa) com **entrada por cunha vertical**. Núcleo: adesão ao **Pix Automático**, fallback com QR Pix dinâmico, e **régua de cobrança automática no WhatsApp** — lembrete antes, cobrança no dia, insistência educada depois, recibo na hora do pagamento.
 
-**Começa grátis, sem conectar nada**: o plano Grátis gera a lista do dia com as mensagens de cobrança prontas (nome, valor atualizado, Pix copia-e-cola) — a secretária envia cada uma em **2 cliques** pelo próprio WhatsApp (link `wa.me`). O upgrade para os planos pagos liga o envio automático (Cloud API), o QR dinâmico com baixa automática e o Pix Automático — mesma régua, mesmo motor, só troca o canal (docs 02 RN-037..039/054 e 03 E0).
+**Começa grátis, sem conectar nada — 14 dias com tudo liberado**: ao cadastrar, o tenant entra num **trial de 14 dias** com o produto completo (sem cartão); a lista do dia já traz as mensagens prontas (nome, valor atualizado, Pix copia-e-cola) e a secretária envia cada uma em **2 cliques** pelo próprio WhatsApp (link `wa.me`). Ao fim do trial, assina um plano pago **ou** cai para um **piso Grátis permanente** (10 pagadores, envio assistido) — nunca para de operar. Os planos pagos ligam, de forma **opcional e self-service**, o envio automático (Cloud API) e o QR dinâmico/Pix Automático — mesma régua, mesmo motor, só troca o canal (docs 02 RN-037..039/052/054 e 03 E0).
 
-**Produto 100% standalone**: o CobraZap é o sistema de cobrança do cliente (cadastro de alunos/contratos próprio, importação por planilha). Únicas dependências (apenas nos planos pagos): APIs de funcionalidade — PSP Pix (Efí/Asaas) e WhatsApp.
+**Produto 100% standalone e self-service**: o CobraZap é o sistema de cobrança do cliente (cadastro de alunos/contratos próprio, importação por planilha). Dependências opcionais dos planos pagos, todas conectáveis pelo próprio funcionário: **PSP Pix — Asaas (padrão, só API key, ~2 min; Efí opcional avançado)** e **WhatsApp Cloud API (opcional)**.
 
 ## Por que este produto
 
@@ -35,7 +35,7 @@ SaaS de cobrança recorrente para negócios de mensalidade (academias, escolinha
 | [04 — Arquitetura e stack](docs/04-arquitetura-e-stack.md) | Componentes, motor de cobrança, fluxos, infra, custos |
 | [05 — Banco de dados](docs/05-banco-de-dados.md) | DDL PostgreSQL completo |
 | [06 — API](docs/06-api.md) | REST, webhooks (PSP/Meta), payloads |
-| [07 — Integrações](docs/07-integracoes.md) | Efí/Asaas (Pix Automático), WhatsApp (Cloud API/Evolution), e-mail |
+| [07 — Integrações](docs/07-integracoes.md) | Asaas (padrão)/Efí (avançado) — Pix Automático, WhatsApp (Cloud API/Evolution), e-mail |
 | [08 — Segurança e LGPD](docs/08-seguranca-e-lgpd.md) | Papéis LGPD, criptografia, webhooks assinados, retenção |
 | [09 — Plano de desenvolvimento](docs/09-plano-de-desenvolvimento.md) | Free no ar na semana 6, GA pago na 12, gates, testes, homologação PSP, DoD |
 | [10 — Precificação](docs/10-precificacao.md) | Plano Grátis (PLG) + pagos, unit economics, metas |
@@ -45,7 +45,7 @@ SaaS de cobrança recorrente para negócios de mensalidade (academias, escolinha
 
 ## Stack em uma linha
 
-Quarkus 3.20 LTS (Java 21) + PostgreSQL 16 + Redis 7 + Efí/Asaas (Pix) + WhatsApp Cloud API + React 18 — deploy em VPS com Docker Compose.
+Quarkus 3.20 LTS (Java 21) + PostgreSQL 16 + Redis 7 + Asaas (Pix, padrão) / Efí (avançado) + WhatsApp Cloud API (opcional) + React 18 — deploy em VPS com Docker Compose.
 
 ## Como rodar
 
@@ -70,13 +70,13 @@ cd frontend && npm install && npm run dev   # painel em :5173 (proxy /api → :8
 
 ## Estado da implementação
 
-Fase atual: **Fase 2 — núcleo do plano Grátis pronto** (ver [docs/12](docs/12-plano-de-implementacao.md)).
+Fase atual: **Fase 2 — núcleo (trial + piso Grátis) pronto** (ver [docs/12](docs/12-plano-de-implementacao.md)). Estratégia revisada: reverse trial (14d) + piso Grátis; PSP padrão Asaas (self-service); WhatsApp automático opcional.
 
 | Área | Status |
 |---|---|
 | Monorepo + Docker Compose (4 containers) + CI | ✅ |
 | Schema completo (Flyway V1+V2, doc 05) | ✅ |
-| Auth: registro no plano Grátis, login, refresh rotativo, `/me` (RN-054/060) | ✅ |
+| Auth: registro (trial 14d), login, refresh rotativo, `/me` (RN-052/054/060) | ✅ |
 | Catálogo: pagadores/planos/contratos (RN-001..006, RN-061) | ✅ |
 | Importação CSV/XLSX com simulação→confirmação→rollback 24h (US-2.2) | ✅ |
 | Motor de cobrança: geração idempotente, multa/juros, avulsa, baixa manual (RN-010..015) | ✅ |
@@ -84,5 +84,5 @@ Fase atual: **Fase 2 — núcleo do plano Grátis pronto** (ver [docs/12](docs/1
 | Régua assistida: lista do dia + wa.me + parada por pagamento (RN-030/031/037/038) | ✅ |
 | Painel "hoje" + telas Pagadores/Planos/Importar (RN-044) | ✅ |
 | Landing pública + CTAs de upgrade instrumentados (US-0.4) + aba Cobranças | ✅ |
-| PSP: conexão cifrada, QR dinâmico via SPI, webhook idempotente, reconciliação (RN-040) | 🔨 estrutura pronta — falta adapter HTTP Efí (requer sandbox do fundador) |
+| PSP: conexão cifrada, QR dinâmico via SPI, webhook idempotente, reconciliação (RN-040) | 🔨 estrutura pronta — falta adapter HTTP `AsaasPixProvider` (só API key, self-service) + migração V3 |
 | Régua automática (Cloud API) e Pix Automático | Fases 4–5 |

@@ -5,7 +5,6 @@ import br.com.cobrazap.catalog.Plan;
 import br.com.cobrazap.catalog.Contract;
 import br.com.cobrazap.messaging.MessageOutbox;
 import br.com.cobrazap.saasbilling.PlanLimits;
-import br.com.cobrazap.saasbilling.TenantSubscription;
 import br.com.cobrazap.shared.AuditLog;
 import br.com.cobrazap.shared.ProblemException;
 import br.com.cobrazap.shared.TenantContext;
@@ -112,21 +111,10 @@ public class ChargeResource {
         if (payer == null) {
             throw new ProblemException(404, "payer-not-found", "Pagador não encontrado", "");
         }
-        // RN-054: avulsa também conta na franquia do Grátis
-        TenantSubscription sub = limits.subscriptionOf(ctx.tenantId());
-        if (sub != null && "gratis".equals(sub.plan)) {
-            LocalDate month = LocalDate.now().withDayOfMonth(1);
-            Number used = (Number) Charge.getEntityManager()
-                    .createNativeQuery("select coalesce(charges_issued,0) from usage_counter "
-                            + "where tenant_id = :t and month = :m")
-                    .setParameter("t", ctx.tenantId()).setParameter("m", month)
-                    .getResultStream().findFirst().orElse(0);
-            if (used.longValue() >= PlanLimits.FREE_MAX_CHARGES_PER_MONTH) {
-                throw new ProblemException(402, "free-plan-limit", "Limite do plano Grátis",
-                        "O plano Grátis emite até " + PlanLimits.FREE_MAX_CHARGES_PER_MONTH
-                                + " cobranças/mês.");
-            }
-        }
+        // Avulsa também conta no teto de emissão: trial 50 no período (RN-052), piso 50/mês (RN-054)
+        Tenant tenant = Tenant.findById(ctx.tenantId());
+        LocalDate today = LocalDate.now(ZoneId.of(tenant.timezone));
+        limits.checkCanEmitCharge(tenant, today);
 
         Charge charge = new Charge();
         charge.id = UUID.randomUUID();
@@ -138,13 +126,7 @@ public class ChargeResource {
         charge.description = req.description();
         charge.persist();
         ChargeEvent.record(charge, "created", "user:" + ctx.userId());
-        Charge.getEntityManager()
-                .createNativeQuery("insert into usage_counter (tenant_id, month, charges_issued) "
-                        + "values (:t, :m, 1) on conflict (tenant_id, month) do update "
-                        + "set charges_issued = usage_counter.charges_issued + 1")
-                .setParameter("t", ctx.tenantId())
-                .setParameter("m", LocalDate.now().withDayOfMonth(1))
-                .executeUpdate();
+        limits.incrementUsage(ctx.tenantId(), today);
         return toJson(charge);
     }
 

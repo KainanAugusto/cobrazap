@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError } from '../api'
+import { api, ApiError, type TenantStatus } from '../api'
 
 type Payer = {
   id: string
@@ -15,7 +15,7 @@ type Contract = { id: string; payer_id: string; status: string; amount: number; 
 const inputCls =
   'rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
-export default function PayersPage() {
+export default function PayersPage({ tenantStatus }: { tenantStatus: TenantStatus }) {
   const [payers, setPayers] = useState<Payer[]>([])
   const [plans, setPlans] = useState<Plan[]>([])
   const [contracts, setContracts] = useState<Contract[]>([])
@@ -23,6 +23,7 @@ export default function PayersPage() {
   const [form, setForm] = useState({ name: '', phone: '', email: '' })
   const [contractFor, setContractFor] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [limitHit, setLimitHit] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
@@ -40,9 +41,18 @@ export default function PayersPage() {
     try {
       await api('/payers', { method: 'POST', body: JSON.stringify({ ...form, email: form.email || null }) })
       setForm({ name: '', phone: '', email: '' })
+      setLimitHit(false)
       load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Erro ao salvar.')
+      // RN-054: piso Grátis devolve 402 free-plan-limit — CTA contextual, nunca bloqueio silencioso
+      if (err instanceof ApiError && err.status === 402) {
+        setLimitHit(true)
+        api('/track', { method: 'POST', body: JSON.stringify({ event: 'upgrade_cta.payer_limit' }) })
+          .catch(() => undefined)
+      } else {
+        setLimitHit(false)
+        setError(err instanceof ApiError ? err.message : 'Erro ao salvar.')
+      }
     } finally {
       setBusy(false)
     }
@@ -79,6 +89,16 @@ export default function PayersPage() {
         {error && <p className="text-sm text-red-600 w-full">{error}</p>}
       </form>
 
+      {limitHit && (
+        <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-4">
+          <p className="text-sm text-amber-900">
+            {tenantStatus === 'free'
+              ? 'Você chegou ao limite de 10 pagadores do piso Grátis. Seus pagadores atuais continuam funcionando — assine um plano para cadastrar mais.'
+              : 'Você atingiu o limite de pagadores. Assine um plano para continuar cadastrando.'}
+          </p>
+        </div>
+      )}
+
       <div className="mt-4 bg-white rounded-xl shadow-sm overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-gray-500">
@@ -109,7 +129,7 @@ export default function PayersPage() {
                             onCancel={() => setContractFor(null)} />
                         : <button onClick={() => setContractFor(p.id)}
                             className="text-xs text-brand-600 font-semibold hover:underline">
-                            + mensalidade
+                            + cobrança recorrente
                           </button>
                     )}
                   </td>

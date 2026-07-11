@@ -19,7 +19,8 @@ import java.util.UUID;
 
 /**
  * Registro e autenticação (doc 06 §1).
- * Registro cria tenant + owner no plano Grátis (RN-054) — canal assistido por default (RN-037).
+ * Registro cria tenant + owner no trial de 14 dias (RN-052) — canal assistido por default (RN-037);
+ * expirou sem assinar → piso Grátis permanente (RN-054, TrialExpiryJob).
  */
 @Path("/api/v1/auth")
 @Produces(MediaType.APPLICATION_JSON)
@@ -63,10 +64,13 @@ public class AuthResource {
         tenant.id = UUID.randomUUID();
         tenant.name = req.tenantName();
         tenant.segment = req.segment();
-        tenant.status = "active"; // plano Grátis não expira (RN-054); trial 14d é do upgrade pago (RN-052)
+        tenant.billingTerm = Segments.defaultTerm(req.segment()); // termo por segmento (doc 01)
+        tenant.status = "trial"; // RN-052: reverse trial — tudo liberado, sem cartão
+        tenant.trialEndsAt = java.time.Instant.now().plus(
+                br.com.cobrazap.saasbilling.PlanLimits.TRIAL_DAYS, java.time.temporal.ChronoUnit.DAYS);
         tenant.persist();
 
-        TenantSubscription.gratis(tenant.id).persist();
+        TenantSubscription.gratis(tenant.id).persist(); // piso permanente já garantido no cadastro (doc 05 §4)
         defaults.seed(tenant.id); // régua default + templates pt-BR (RN-030)
 
         AppUser owner = new AppUser();
@@ -106,12 +110,18 @@ public class AuthResource {
     }
 
     private Map<String, Object> authResponse(AppUser user, Tenant tenant, TokenService.TokenPair pair) {
+        var tenantJson = new java.util.LinkedHashMap<String, Object>();
+        tenantJson.put("id", tenant.id);
+        tenantJson.put("name", tenant.name);
+        tenantJson.put("send_channel", tenant.sendChannel);
+        tenantJson.put("status", tenant.status);
+        tenantJson.put("trial_ends_at", tenant.trialEndsAt);
+        tenantJson.put("trial_days_left", tenant.trialDaysLeft());
         return Map.of(
                 "access_token", pair.accessToken(),
                 "refresh_token", pair.refreshToken(),
                 "expires_in", pair.expiresInSeconds(),
                 "user", Map.of("id", user.id, "name", user.name, "email", user.email, "role", user.role),
-                "tenant", Map.of("id", tenant.id, "name", tenant.name,
-                        "send_channel", tenant.sendChannel, "status", tenant.status));
+                "tenant", tenantJson);
     }
 }

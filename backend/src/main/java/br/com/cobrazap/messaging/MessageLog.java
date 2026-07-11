@@ -30,6 +30,9 @@ public class MessageLog extends PanacheEntityBase {
 
     public String channel = "wa_link";
 
+    @Column(name = "wa_message_id")
+    public String waMessageId;
+
     @Column(name = "template_key")
     public String templateKey;
 
@@ -38,6 +41,13 @@ public class MessageLog extends PanacheEntityBase {
 
     public String delivery = "manual";
 
+    @Column(name = "cost_estimate")
+    public java.math.BigDecimal costEstimate;
+
     @Column(name = "created_at")
     public Instant createdAt = Instant.now();
+
+    public static MessageLog byWaMessageId(java.util.UUID tenantId, String waMessageId) {
+        return find("tenantId = ?1 and waMessageId = ?2", tenantId, waMessageId).firstResult();
+    }
 }

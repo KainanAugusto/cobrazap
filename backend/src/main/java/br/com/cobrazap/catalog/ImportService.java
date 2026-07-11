@@ -1,7 +1,6 @@
 package br.com.cobrazap.catalog;
 
 import br.com.cobrazap.saasbilling.PlanLimits;
-import br.com.cobrazap.saasbilling.TenantSubscription;
 import br.com.cobrazap.shared.AuditLog;
 import br.com.cobrazap.shared.ProblemException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -72,14 +71,8 @@ public class ImportService {
                     "Nenhuma linha válida neste lote — corrija a planilha e envie de novo.");
         }
 
-        // RN-054: limite do Grátis vale para o lote inteiro
-        TenantSubscription sub = limits.subscriptionOf(tenantId);
-        if (sub != null && "gratis".equals(sub.plan)
-                && Payer.countActive(tenantId) + rows.size() > PlanLimits.FREE_MAX_ACTIVE_PAYERS) {
-            throw new ProblemException(402, "free-plan-limit", "Limite do plano Grátis",
-                    "Este lote ultrapassaria os " + PlanLimits.FREE_MAX_ACTIVE_PAYERS
-                            + " pagadores do plano Grátis. Faça upgrade ou importe menos linhas.");
-        }
+        // RN-054: limite do piso Grátis vale para o lote inteiro (trial e pagos importam sem teto)
+        limits.checkCanCreatePayers(tenantId, rows.size());
 
         Map<String, Plan> planCache = new HashMap<>();
         int contracts = 0;

@@ -11,9 +11,10 @@ import java.util.Map;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.notNullValue;
 
-/** Fluxo completo de auth (doc 06 §1): registro no plano Grátis → login → /me → refresh rotativo. */
+/** Fluxo completo de auth (doc 06 §1): registro no trial de 14 dias → login → /me → refresh rotativo. */
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AuthFlowTest {
@@ -25,7 +26,7 @@ class AuthFlowTest {
 
     @Test
     @Order(1)
-    void registerCreatesTenantOwnerOnFreePlan() {
+    void registerStartsReverseTrial() {
         var response = given()
                 .contentType(ContentType.JSON)
                 .body(Map.of(
@@ -37,8 +38,10 @@ class AuthFlowTest {
                 .when().post("/api/v1/auth/register")
                 .then().statusCode(200)
                 .body("user.role", equalTo("owner"))                 // RN-060
-                .body("tenant.send_channel", equalTo("assisted"))    // RN-037: Grátis nasce assistido
-                .body("tenant.status", equalTo("active"))            // RN-054: Grátis não expira
+                .body("tenant.send_channel", equalTo("assisted"))    // RN-037: assistido é o default universal
+                .body("tenant.status", equalTo("trial"))             // RN-052: reverse trial de 14 dias
+                .body("tenant.trial_ends_at", notNullValue())
+                .body("tenant.trial_days_left", greaterThanOrEqualTo(13))
                 .body("access_token", notNullValue())
                 .body("refresh_token", notNullValue())
                 .extract();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError } from '../api'
+import { api, ApiError, type Me } from '../api'
 
 type Dashboard = {
   date: string
@@ -23,7 +23,10 @@ type Settings = { pix_static_key: string | null }
 const inputCls =
   'rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
-export default function TodayPage() {
+/** Eventos de CTA já contabilizados como exibidos nesta sessão (dedupe de telemetria). */
+const shownCtaEvents = new Set<string>()
+
+export default function TodayPage({ me, onGoToConnections }: { me: Me; onGoToConnections: () => void }) {
   const [dash, setDash] = useState<Dashboard | null>(null)
   const [tasks, setTasks] = useState<SendTask[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -90,18 +93,36 @@ export default function TodayPage() {
         <Stat label="Mensagens p/ enviar" value={dash?.send_tasks_pending} accent="brand" />
       </div>
 
-      {settings && !settings.pix_static_key && <PixKeySetup onSaved={load} />}
+      {settings && !settings.pix_static_key && (
+        <PixKeySetup onSaved={load} showAsaasHint={me.tenant.status !== 'free'} onConnect={onGoToConnections} />
+      )}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+
+      {/* US-0.4: CTA por gatilho de TEMPO — contagem regressiva do trial */}
+      {me.tenant.status === 'trial' && (
+        <UpgradeBanner event="upgrade_cta.trial_countdown" dismissable={false}
+          text={`Seu trial termina em ${me.tenant.trial_days_left ?? 0} ${
+            me.tenant.trial_days_left === 1 ? 'dia' : 'dias'
+          }. Tudo está liberado — conecte sua conta Pix (Asaas, ~2 min) e o WhatsApp automático enquanto testa.`}
+          actionLabel="Conectar agora" onAction={onGoToConnections} />
+      )}
+      {/* US-0.4: CTA por gatilho de TEMPO — piso Grátis (pós-trial) */}
+      {me.tenant.status === 'free' && (
+        <UpgradeBanner event="upgrade_cta.free_floor" dismissable={false}
+          text="Você está no piso Grátis (até 10 pagadores, envio assistido). Seus dados continuam aqui — assine para voltar a crescer e ligar o QR dinâmico e o envio automático." />
+      )}
 
       {/* US-0.4: CTA por gatilho de uso — volume de tarefas */}
       {!upgradeAck && tasks.length >= 10 && (
         <UpgradeBanner event="upgrade_cta.tasks_volume" onDismiss={() => setUpgradeAck(true)}
-          text={`Suas ${tasks.length} mensagens de hoje poderiam sair sozinhas. No plano pago, a régua envia tudo automaticamente — e para na hora que o pagamento cai.`} />
+          text={`Suas ${tasks.length} mensagens de hoje poderiam sair sozinhas. Com o WhatsApp automático conectado, a régua envia tudo — e para na hora que o pagamento cai.`} />
       )}
-      {/* US-0.4: CTA por gatilho de uso — conciliação manual */}
-      {!upgradeAck && settledOnce && tasks.length < 10 && (
+      {/* US-0.4: CTA por gatilho de uso — conciliação manual. Trial e pago PODEM conectar (leva ao
+          wizard); só o piso 'free' não pode (o banner de piso acima já chama para assinar). */}
+      {!upgradeAck && settledOnce && tasks.length < 10 && me.tenant.status !== 'free' && (
         <UpgradeBanner event="upgrade_cta.manual_settle" onDismiss={() => setUpgradeAck(true)}
-          text="Com uma conta Pix conectada (plano pago), a baixa é automática e o recibo sai na hora — sem conferir comprovante." />
+          text="Conecte sua conta Pix Asaas (leva ~2 min, 1 API key) e a baixa passa a ser automática — o recibo sai na hora, sem conferir comprovante."
+          actionLabel="Conectar minha conta Pix" onAction={onGoToConnections} />
       )}
 
       <h3 className="mt-8 text-base font-semibold text-gray-800">
@@ -169,20 +190,54 @@ function Stat({ label, value, accent }: { label: string; value?: number; accent?
   )
 }
 
-/** US-0.4: CTA contextual de upgrade — nunca bloqueia a operação; clique é rastreado. */
-function UpgradeBanner({ text, event, onDismiss }: { text: string; event: string; onDismiss: () => void }) {
+/**
+ * US-0.4: CTA contextual de upgrade — nunca bloqueia a operação; exibição e clique são rastreados.
+ * Se `onAction` é passado, o clique leva à ação real (ex.: wizard de conexão) em vez de lista de espera.
+ */
+function UpgradeBanner({ text, event, onDismiss, actionLabel, onAction, dismissable = true }: {
+  text: string
+  event: string
+  onDismiss?: () => void
+  actionLabel?: string
+  onAction?: () => void
+  dismissable?: boolean
+}) {
   const [clicked, setClicked] = useState(false)
+
+  // Rastreia a EXIBIÇÃO do CTA uma vez por sessão (funil trial→pago). Sem o guard, trocar de aba
+  // remonta o TodayPage e reenviaria `.shown`, inflando as impressões.
+  useEffect(() => {
+    if (shownCtaEvents.has(event)) {
+      return
+    }
+    shownCtaEvents.add(event)
+    api('/track', { method: 'POST', body: JSON.stringify({ event: event + '.shown' }) }).catch(() => undefined)
+  }, [event])
+
+  async function track() {
+    await api('/track', { method: 'POST', body: JSON.stringify({ event }) }).catch(() => undefined)
+  }
 
   async function interested() {
     setClicked(true)
-    await api('/track', { method: 'POST', body: JSON.stringify({ event }) }).catch(() => undefined)
+    await track()
+  }
+
+  async function act() {
+    await track()
+    onAction?.()
   }
 
   return (
     <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-4 flex items-start justify-between gap-4">
       <p className="text-sm text-amber-900">{text}</p>
       <div className="shrink-0 flex items-center gap-3">
-        {clicked ? (
+        {onAction ? (
+          <button onClick={act}
+            className="rounded-lg bg-amber-600 text-white px-3 py-1.5 text-xs font-semibold hover:bg-amber-700">
+            {actionLabel ?? 'Conectar'}
+          </button>
+        ) : clicked ? (
           <span className="text-xs font-medium text-amber-700">
             Anotado! Você será avisado no lançamento (com desconto de early adopter).
           </span>
@@ -192,14 +247,20 @@ function UpgradeBanner({ text, event, onDismiss }: { text: string; event: string
             Quero saber mais
           </button>
         )}
-        <button onClick={onDismiss} className="text-amber-400 hover:text-amber-600 text-sm">✕</button>
+        {dismissable && onDismiss && (
+          <button onClick={onDismiss} className="text-amber-400 hover:text-amber-600 text-sm">✕</button>
+        )}
       </div>
     </div>
   )
 }
 
 /** RN-039 + doc 08 §5.3: configurar chave com QR de teste antes da 1ª cobrança. */
-function PixKeySetup({ onSaved }: { onSaved: () => void }) {
+function PixKeySetup({ onSaved, showAsaasHint, onConnect }: {
+  onSaved: () => void
+  showAsaasHint: boolean
+  onConnect: () => void
+}) {
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -235,6 +296,15 @@ function PixKeySetup({ onSaved }: { onSaved: () => void }) {
         </button>
       </div>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {showAsaasHint && (
+        <p className="mt-3 text-xs text-brand-700/80">
+          Ou{' '}
+          <button type="button" onClick={onConnect} className="font-semibold underline">
+            conecte sua conta Asaas (1 API key, ~2 min)
+          </button>{' '}
+          para QR dinâmico e baixa automática.
+        </p>
+      )}
     </form>
   )
 }

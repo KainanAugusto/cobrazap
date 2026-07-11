@@ -5,27 +5,31 @@
 1. **Preço fixo mensal, sem % da mensalidade do cliente** — é O diferencial contra PSPs/plataformas que cobram por transação. Fácil de entender, fácil de defender ("custa menos que 1 mensalidade sua").
 2. Métrica de valor = **cobranças emitidas/mês** (proxy do tamanho do negócio; cresce junto com o cliente).
 3. Custos variáveis (mensagens Meta) protegidos por fair use com repasse — nunca subsidiar uso anormal.
-4. Trial 14 dias sem cartão + onboarding assistido → conversão por valor comprovado no 1º ciclo.
-5. **Plano Grátis permanente como topo de funil (PLG)**: custo marginal ~zero (sem mensagem Meta, sem PSP — RN-037/039), limites que provam valor mas não sustentam operação de academia média (RN-054). O upgrade é vendido pelo próprio uso, não por paywall de feature surpresa.
+4. **Trial de 14 dias, tudo liberado, sem cartão** (RN-052) → o cliente experimenta o produto completo (assistido + conexões opcionais self-service); o deadline força a decisão por valor comprovado.
+5. **Piso Grátis permanente como topo de funil (PLG)** (RN-054): ao fim do trial, quem não assina cai para um piso permanente (10 pagadores, assistido, Pix estático) — custo marginal ~zero (sem mensagem Meta, sem PSP — RN-037/039). Mantém "comece grátis" verdadeiro para aquisição, mas o piso aperta (um negócio médio não opera com 10 pagadores) → pressão de upgrade sem paywall de feature surpresa. O upgrade é vendido pelo uso + pelo relógio, não por parede.
 
 ## 2. Planos (lançamento)
 
-| | **Grátis** | **Essencial** | **Profissional** ⭐ | **Business** |
+> **Todo cadastro começa no Trial de 14 dias** (RN-052): funcionalidade completa, sem cartão, conexões (Asaas/Cloud API) opcionais e self-service. Ao fim do trial, assina um plano pago **ou** cai para o **Piso Grátis** (coluna abaixo).
+
+| | **Piso Grátis** (pós-trial) | **Essencial** | **Profissional** ⭐ | **Business** |
 |---|---|---|---|---|
 | Preço mensal | **R$ 0** | **R$ 97** | **R$ 197** | **R$ 397** |
 | Anual (2 meses grátis) | — | R$ 970 | R$ 1.970 | R$ 3.970 |
 | Cobranças emitidas/mês | até 50 | até 150 | até 400 | até 1.200 |
-| Pagadores ativos | até 30 | ilimitado | ilimitado | ilimitado |
+| Pagadores ativos | **até 10** | ilimitado | ilimitado | ilimitado |
 | Usuários | 1 | 2 | 5 | ilimitado |
-| Envio da régua | **assistido (2 cliques, wa.me)** | automático | automático | automático |
-| Pix | estático local (baixa manual) | Automático + QR dinâmico | Automático + QR dinâmico | Automático + QR dinâmico |
+| Envio da régua | **assistido (2 cliques, wa.me)** | assistido + **automático opcional** | assistido + **automático opcional** | assistido + **automático opcional** |
+| Pix | estático local (baixa manual) | Asaas: dinâmico + Automático (baixa auto) | Asaas: dinâmico + Automático (baixa auto) | Asaas: dinâmico + Automático (baixa auto) |
 | Régua WhatsApp (fair use 8 msg/cobrança) | textos padrão | padrão | personalizável | personalizável |
 | Fila de respostas | — (conversa fica no seu WhatsApp) | ✅ | ✅ | ✅ + SLA suporte |
 | Relatórios | painel "hoje" | básico | completo + export | completo + export |
 | Multiunidade (v1.1) | — | — | — | ✅ |
-| Excedente por cobrança | bloqueia (CTA upgrade) | R$ 0,60 | R$ 0,50 | R$ 0,40 |
+| Excedente por cobrança | bloqueia (CTA assinar) | R$ 0,60 | R$ 0,50 | R$ 0,40 |
 
-**Gatilhos de upgrade do Grátis** (instrumentados — US-0.4): limite de pagadores/cobranças; volume de cliques diários ("suas 23 mensagens de hoje poderiam sair sozinhas"); conciliação manual repetida ("com PSP conectado, a baixa é automática e o recibo sai na hora"); pedido de 2º usuário. Meta de conversão free→pago: **≥8% em 90 dias** (revisar limites do Grátis no M3 com dados de `usage_counter`).
+> **Envio automático e PSP são opcionais mesmo nos planos pagos**: o plano libera o direito de conectar (Asaas em ~2 min por API key; Cloud API por Embedded Signup), mas o tenant opera no assistido até ligar — sem travar na verificação Meta.
+
+**Gatilhos de upgrade/assinatura** (instrumentados — US-0.4): **tempo** ("seu trial termina em X dias"; "você está no piso — assine para crescer"); limite de 10 pagadores do piso; volume de cliques diários ("suas 23 mensagens de hoje poderiam sair sozinhas"); conciliação manual repetida ("com PSP conectado, a baixa é automática e o recibo sai na hora"); pedido de 2º usuário. Meta de conversão trial→pago: **≥12% até 14 dias após o fim do trial** (revisar prazo/limites no M3 com dados de `usage_counter`).
 
 **Racional de ancoragem:** academia de 300 alunos com 20% de atraso deixa de receber ~R$ 7–9k/mês em dia. Reduzir 40% do atraso "paga" o plano Profissional ~15–20x. Script de venda usa a calculadora de ROI (doc 11 §4).
 
@@ -52,20 +56,25 @@
 | LTV (bruto) | R$ 180 × 33 × 60% ≈ **R$ 3.560** |
 | LTV/CAC | ≥ 10 |
 | Payback de CAC | ≤ 2 meses |
+| Conversão trial→pago | ≥ 12% (deadline de 14d + piso apertando; onboarding pago self-service reduz fricção) |
 
 ## 5. Trajetória de receita (cenário base)
 
-| Mês | Tenants free (acum.) | Clientes pagos (líq.) | MRR |
-|---|---|---|---|
-| M1–2 (Free no ar + beta) | 20–40 | 5 (gratuito beta) | R$ 0 |
-| M3 | 60 | 12 | R$ 2,1k |
-| M6 | 150 | 35 | R$ 6,3k |
-| M9 | 280 | 65 | R$ 11,7k |
-| M12 | 450 | 100 | **R$ 18k** |
+> O deadline do trial concentra a decisão em ~14 dias (vs 90 do freemium antigo) e o piso de 10 pagadores pressiona quem importou base real → conversão maior e mais cedo. A aquisição bruta (cadastros/trials) é a mesma alavanca de antes ("comece grátis").
 
-Premissas: 12–15 pagantes novos/mês a partir do M4 (mix: conversão free→pago ~8% + vendas diretas, doc 11 §5), churn 3%, beta converte 80%. Cenário pessimista (metade da aquisição): M12 ≈ R$ 9k — ainda paga a operação; decisão de continuar/pivotar no M6 com dados.
+| Mês | Cadastros/trials (acum.) | Clientes pagos (líq.) | MRR |
+|---|---|---|---|
+| M1–2 (no ar + beta) | 20–40 | 5 (gratuito beta) | R$ 0 |
+| M3 | 60 | 14 | R$ 2,5k |
+| M6 | 150 | 42 | R$ 7,6k |
+| M9 | 280 | 75 | R$ 13,5k |
+| M12 | 450 | 110 | **R$ 19,8k** |
+
+Premissas: ~14–18 pagantes novos/mês a partir do M4 (conversão trial→pago ~12% + vendas diretas, doc 11 §5), churn 3%, beta converte 80%. Cenário pessimista (metade da aquisição): M12 ≈ R$ 10k — ainda paga a operação; decisão de continuar/pivotar no M6 com dados.
 
 ## 6. Política de cobrança do SaaS
+
+> **Estado da implementação:** a *mecânica* de plano/consumo está pronta — `PlanCatalog` (fonte única dos planos), `POST /billing/subscribe` (ativa o plano pago → `status=active` + `first_paid_at`; conversão RN-052) e `GET /billing/usage` (consumo do mês, excedente RN-050 contabilizado sem nunca bloquear, aviso a 80%). **Falta a cobrança financeira em si** (dogfooding abaixo): no beta a coleta é manual/externa (Pix enviado, `subscribe` confirma); a automação via Pix Automático da própria CobraZap entra junto da Fase 5 (doc 12).
 
 - Dogfooding total: tenants são cobrados pelo próprio motor (Pix Automático/QR + régua) — a experiência de ser cobrado É demo do produto.
 - Inadimplência do tenant: RN-053 (aviso D+7, bloqueio de novas emissões D+15, suspensão D+30).

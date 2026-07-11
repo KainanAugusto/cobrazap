@@ -36,7 +36,8 @@ public class TenantSettingsResource {
     @Inject
     TenantContext ctx;
 
-    public record SettingsRequest(String name, String segment, String timezone, String pixStaticKey) {
+    public record SettingsRequest(String name, String segment, String timezone, String pixStaticKey,
+                                  String sendChannel, String billingTerm) {
     }
 
     @GET
@@ -72,7 +73,42 @@ public class TenantSettingsResource {
                 AuditLog.record(ctx.tenantId(), ctx.userId(), "tenant.pix_key_change", "tenant", tenant.id);
             }
         }
+        if (req.billingTerm() != null && !req.billingTerm().isBlank()) {
+            String term = req.billingTerm().trim().toLowerCase();
+            if (term.length() > 20) {
+                throw new ProblemException(422, "invalid-billing-term", "Termo inválido",
+                        "O termo da cobrança deve ser curto (ex.: mensalidade, contribuição, taxa).");
+            }
+            tenant.billingTerm = term;
+        }
+        if (req.sendChannel() != null && !req.sendChannel().isBlank()) {
+            applyChannel(tenant, req.sendChannel().trim());
+        }
         return toJson(tenant);
+    }
+
+    /** RN-037/038: opt-in do envio automático — exige Cloud API conectada e plano pago (nunca no piso). */
+    private void applyChannel(Tenant tenant, String channel) {
+        if (!channel.equals("assisted") && !channel.equals("automatic")) {
+            throw new ProblemException(422, "invalid-channel", "Canal inválido",
+                    "Use 'assisted' ou 'automatic'.");
+        }
+        if (channel.equals(tenant.sendChannel)) {
+            return;
+        }
+        if (channel.equals("automatic")) {
+            if (tenant.isFreeFloor()) {
+                throw new ProblemException(402, "trial-expired", "Recurso do plano pago",
+                        "O envio automático exige um plano pago; no piso Grátis a régua é assistida (RN-054).");
+            }
+            var conn = br.com.cobrazap.messaging.WhatsappConnection.connectedOf(ctx.tenantId());
+            if (conn == null) {
+                throw new ProblemException(409, "whatsapp-not-connected", "WhatsApp não conectado",
+                        "Conecte a Cloud API antes de ligar o envio automático (doc 07 §2).");
+            }
+        }
+        tenant.sendChannel = channel; // RN-038: histórico e régua preservados na migração de canal
+        AuditLog.record(ctx.tenantId(), ctx.userId(), "tenant.channel_change", "tenant", tenant.id);
     }
 
     /** RN-039: validação de formato (CPF/CNPJ/e-mail/telefone/EVP) antes de aceitar a chave. */
@@ -115,6 +151,7 @@ public class TenantSettingsResource {
         var json = new java.util.LinkedHashMap<String, Object>();
         json.put("name", tenant.name);
         json.put("segment", tenant.segment);
+        json.put("billing_term", tenant.billingTerm);
         json.put("timezone", tenant.timezone);
         json.put("send_channel", tenant.sendChannel);
         json.put("pix_static_key", tenant.pixStaticKey);

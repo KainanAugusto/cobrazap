@@ -26,14 +26,17 @@ public class MeResource {
     public Map<String, Object> me() {
         AppUser user = AppUser.findById(UUID.fromString(jwt.getSubject()));
         Tenant tenant = Tenant.findById(user.tenantId);
+        var tenantJson = new java.util.LinkedHashMap<String, Object>();
+        tenantJson.put("id", tenant.id);
+        tenantJson.put("name", tenant.name);
+        tenantJson.put("segment", tenant.segment == null ? "" : tenant.segment);
+        tenantJson.put("status", tenant.status);
+        tenantJson.put("send_channel", tenant.sendChannel);
+        tenantJson.put("timezone", tenant.timezone);
+        tenantJson.put("trial_ends_at", tenant.trialEndsAt);
+        tenantJson.put("trial_days_left", tenant.trialDaysLeft());
         return Map.of(
                 "user", Map.of("id", user.id, "name", user.name, "email", user.email, "role", user.role),
-                "tenant", Map.of(
-                        "id", tenant.id,
-                        "name", tenant.name,
-                        "segment", tenant.segment == null ? "" : tenant.segment,
-                        "status", tenant.status,
-                        "send_channel", tenant.sendChannel,
-                        "timezone", tenant.timezone));
+                "tenant", tenantJson);
     }
 }

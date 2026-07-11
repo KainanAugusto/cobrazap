@@ -40,6 +40,9 @@ public class MessageOutbox extends PanacheEntityBase {
     @Column(name = "sent_at")
     public Instant sentAt;
 
+    @Column(name = "fail_reason")
+    public String failReason;
+
     @Column(name = "created_at")
     public Instant createdAt = Instant.now();
 
