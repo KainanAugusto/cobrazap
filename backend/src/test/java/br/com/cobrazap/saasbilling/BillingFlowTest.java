@@ -46,6 +46,16 @@ class BillingFlowTest {
 
     @Test
     @Order(1)
+    void plansCatalogListsPaidPlans() {
+        auth().when().get("/api/v1/billing/plans")
+                .then().statusCode(200)
+                .body("size()", equalTo(3))
+                .body("find { it.plan == 'essencial' }.monthly_price", equalTo("97.00"))
+                .body("find { it.plan == 'business' }.charge_quota", equalTo(1200));
+    }
+
+    @Test
+    @Order(1)
     void trialUsageStartsOnGratisLine() {
         auth().when().get("/api/v1/billing/usage")
                 .then().statusCode(200)

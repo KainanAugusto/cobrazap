@@ -26,8 +26,14 @@ import java.util.Map;
 /**
  * Billing do SaaS (doc 06 §6, doc 10): consumo do mês vs. franquia (RN-050) e ativação/mudança de
  * plano (conversão trial/piso → pago, RN-052). O excedente é contabilizado mas NUNCA bloqueia a
- * emissão (RN-050). A cobrança da própria assinatura (dogfooding, doc 10 §6) é o passo seguinte —
- * ver doc 12; aqui fica a mecânica de plano/consumo que a habilita.
+ * emissão (RN-050).
+ *
+ * TODO(coleta-assinatura): cobrança financeira da assinatura (dogfooding, doc 10 §6) — gerar a
+ *  fatura mensal do tenant no próprio motor (Pix Automático/QR + régua) quando o adapter pixauto
+ *  real existir (TODO sandbox-asaas). Até lá, coleta manual (Pix combinado) e `subscribe` registra.
+ * TODO(rn-053): inadimplência do tenant — job diário sobre a fatura da assinatura: D+7 aviso
+ *  (EmailSender), D+15 `tenant.status='blocked'` (bloqueia NOVAS emissões; réguas seguem),
+ *  D+30 'suspended'. Depende da fatura do TODO(coleta-assinatura) existir.
  */
 @Path("/api/v1/billing")
 @Authenticated
@@ -49,6 +55,21 @@ public class BillingResource {
     @Path("/usage")
     public Map<String, Object> usage() {
         return usageOf(ctx.tenantId());
+    }
+
+    /** GET /billing/plans — catálogo de planos (fonte única {@link PlanCatalog}) para a tela de assinatura. */
+    @GET
+    @Path("/plans")
+    public java.util.List<Map<String, Object>> plans() {
+        return java.util.Arrays.stream(PlanCatalog.values())
+                .filter(PlanCatalog::isPaid)
+                .map(p -> Map.<String, Object>of(
+                        "plan", p.plan,
+                        "monthly_price", p.monthlyPrice.toPlainString(),
+                        "charge_quota", p.chargeQuota,
+                        "msg_fair_use", p.msgFairUse,
+                        "overage_price", p.overagePrice.toPlainString()))
+                .toList();
     }
 
     /**

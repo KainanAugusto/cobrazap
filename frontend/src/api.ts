@@ -202,3 +202,109 @@ export function handleReply(id: string, resolution: 'paid' | 'promise' | 'other'
     body: JSON.stringify({ resolution, promiseDate }),
   })
 }
+
+// --- Billing do SaaS (doc 10, RN-050/052) ---
+export type BillingUsage = {
+  plan: string
+  status: TenantStatus
+  monthly_price: string
+  charge_quota: number
+  charges_used: number
+  overage: number
+  overage_cost: string
+  near_limit: boolean
+  trial_days_left: number
+  first_paid_at: string | null
+}
+
+export type PlanOption = {
+  plan: string
+  monthly_price: string
+  charge_quota: number
+  msg_fair_use: number
+  overage_price: string
+}
+
+export function getBillingUsage() {
+  return api<BillingUsage>('/billing/usage')
+}
+
+export function getBillingPlans() {
+  return api<PlanOption[]>('/billing/plans')
+}
+
+/** Ativa/troca o plano (pago → conversão; 'gratis' → downgrade ao piso). Owner (RN-060). */
+export function subscribe(plan: string) {
+  return api<BillingUsage>('/billing/subscribe', { method: 'POST', body: JSON.stringify({ plan }) })
+}
+
+// --- Relatórios E7 (doc 06 §6) ---
+export type MonthSummary = {
+  expected: string
+  received: string
+  overdue: string
+  recovered_by_dunning: string
+}
+
+export type MonthlyDashboard = {
+  month: string
+  summary: MonthSummary
+  evolution: ({ month: string } & MonthSummary)[]
+}
+
+export function getMonthlyDashboard(month?: string) {
+  return api<MonthlyDashboard>(`/dashboard/monthly${month ? `?month=${month}` : ''}`)
+}
+
+/** Baixa um CSV autenticado (Authorization não passa por <a href>) e dispara o download. */
+export async function downloadCsv(path: string, filename: string) {
+  const tokens = getTokens()
+  const res = await fetch(`${API}${path}`, {
+    headers: tokens ? { Authorization: `Bearer ${tokens.access_token}` } : {},
+  })
+  if (!res.ok) await parseProblem(res)
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+// --- Pix Automático (doc 06 §4, US-4.2) ---
+export type PixAuthorization = {
+  id: string
+  contract_id: string
+  payer: { id: string; name: string } | null
+  amount: string
+  status: 'invited' | 'pending' | 'active' | 'rejected' | 'revoked' | 'expired' | 'error'
+  invited_at: string
+  activated_at: string | null
+  join_url: string | null
+  wa_link: string | null
+}
+
+export function listPixAuthorizations(status?: string) {
+  return api<PixAuthorization[]>(`/pix-authorizations${status ? `?status=${status}` : ''}`)
+}
+
+export type InviteResult = {
+  invited: { authorization_id: string; contract_id: string; status: string; join_url: string; wa_link: string }[]
+  errors: { contract_id: string; error: string; detail: string }[]
+}
+
+export function invitePixAuto(contractIds: string[]) {
+  return api<InviteResult>('/pix-authorizations/invite', {
+    method: 'POST',
+    body: JSON.stringify({ contractIds }),
+  })
+}
+
+export function resendPixAutoInvite(id: string) {
+  return api<PixAuthorization>(`/pix-authorizations/${id}/resend-invite`, { method: 'POST' })
+}
+
+export function cancelPixAuto(id: string) {
+  return api<PixAuthorization>(`/pix-authorizations/${id}/cancel`, { method: 'POST' })
+}

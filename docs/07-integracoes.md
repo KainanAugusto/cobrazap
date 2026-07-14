@@ -88,6 +88,10 @@ Mensagem de cobrança é notificação **iniciada pela empresa** → exige **tem
 
 ## 3. E-mail transacional (Resend ou SES)
 
+> **Estado:** SPI `EmailSender` + adapter `ResendEmailSender` implementados; sem `RESEND_API_KEY`
+> o envio degrada para log (dev) — e-mail não é caminho crítico. `TODO(resend-api-key)`: criar
+> conta Resend + domínio `mail.cobrazap.com.br` (SPF/DKIM/DMARC) antes do GA.
+
 - Usos no MVP: convite de equipe, relatório mensal do tenant ("seu mês em cobrança"), alertas de sistema (PSP desconectado, número WhatsApp restrito).
 - v1.1: fallback de régua para pagadores com opt-out de WhatsApp (RN-033) — exige e-mail no cadastro.
 - SPF/DKIM/DMARC no domínio `mail.cobrazap.com.br`; um remetente por produto; supressão automática de bounces.

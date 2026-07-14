@@ -43,4 +43,22 @@ public class FakeAsaasProvider extends AsaasPixProvider {
     public void registerWebhook(PspCredentials credentials, String pixKey, String webhookUrl) {
         // no-op
     }
+
+    // --- Pix Automático (Fase 5): fake p/ exercitar o domínio antes do adapter real ---
+
+    @Override
+    public String createRecurrence(PspCredentials credentials, UUID contractId,
+                                   BigDecimal amount, PayerRef payer) {
+        return "rec_" + contractId.toString().substring(0, 8);
+    }
+
+    @Override
+    public String getJoinArtifact(PspCredentials credentials, String recurrenceId) {
+        return "https://banco.fake/aderir/" + recurrenceId;
+    }
+
+    @Override
+    public void cancelRecurrence(PspCredentials credentials, String recurrenceId) {
+        // no-op
+    }
 }

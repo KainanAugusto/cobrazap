@@ -35,8 +35,8 @@
 | Autorização por papel | anotações por endpoint (RN-060); testes por papel |
 | Webhooks | Meta: HMAC `X-Hub-Signature-256`; PSP: token/assinatura do provedor (Asaas) ou mTLS/IP allowlist (Efí) + validação de `txid` conhecido; dedupe por evento |
 | Links públicos (`/join/{token}`) | token ≥128 bits aleatórios, expiração, sem enumeração, rate limit por IP, dados mínimos exibidos (primeiro nome + valor) |
-| Rate limiting | por IP (login: 5/min) e por tenant (API: 60/min); bloqueio progressivo |
-| Injeção/XSS | queries parametrizadas (Panache), sanitização de variáveis de template, CSP no painel |
+| Rate limiting | **Implementado** (`RateLimitFilter`): por IP, janela 1 min — `/api/v1/auth/*` 30/min e `/webhooks/*` 240/min (config `cobrazap.rate-limit.*`), 429 RFC 7807; in-memory (1 VPS; `TODO(multi-instancia)`: Redis). Pendentes: limite por tenant na API autenticada e bloqueio progressivo |
+| Injeção/XSS | queries parametrizadas (Panache), sanitização de variáveis de template; **CSP + nosniff + X-Frame-Options DENY + Referrer/Permissions-Policy no nginx** (HSTS comentado até o TLS terminar lá) |
 | 2FA | TOTP opcional no MVP, obrigatório para `owner` na v1.1 |
 | Dependências | Dependabot + `mvn dependency-check` na CI |
 | Idempotência financeira | chaves únicas (doc 05) + `Idempotency-Key` — dupla cobrança/baixa é o pior bug possível |

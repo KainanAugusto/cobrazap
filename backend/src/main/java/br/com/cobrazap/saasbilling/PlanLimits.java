@@ -25,6 +25,18 @@ public class PlanLimits {
     public static final int FREE_MAX_ACTIVE_PAYERS = 10;
     public static final int FREE_MAX_CHARGES_PER_MONTH = 50;
 
+    /**
+     * Recurso exclusivo de trial/pagos (doc 10 §2: piso tem só o painel "hoje" e dashboard básico).
+     * No piso Grátis → 402 `trial-expired` (catálogo doc 06 §8). Nunca bloqueia operação existente —
+     * use apenas para features (relatórios, conexões), jamais para cobrança/baixa/lista do dia.
+     */
+    public static void checkPaidFeature(Tenant tenant, String feature) {
+        if (tenant.isFreeFloor()) {
+            throw new ProblemException(402, "trial-expired", "Recurso do plano pago",
+                    feature + " faz parte do trial e dos planos pagos. Assine para liberar (RN-054).");
+        }
+    }
+
     /** RN-054: piso Grátis → até 10 pagadores ativos. Trial e pagos não têm teto de pagadores. */
     public void checkCanCreatePayers(UUID tenantId, int howMany) {
         Tenant tenant = Tenant.findById(tenantId);

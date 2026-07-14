@@ -63,6 +63,10 @@
 
 ## 4. Pix Automático
 
+> **Estado:** domínio implementado (convite/funil/reenvio/cancelamento/página pública); a
+> recorrência REAL no PSP é `TODO(sandbox-asaas)` — sem o adapter, o convite fica `invited`
+> (sem `psp_rec_id`) e o cancelamento com recorrência no PSP responde 501 `pixauto-pending-psp`.
+
 | Método | Rota | Descrição |
 |---|---|---|
 | POST | `/pix-authorizations/invite` | `{contract_ids: [...]}` → cria recorrências + envia convites (lote) |
@@ -112,9 +116,10 @@
 | Método | Rota | Descrição |
 |---|---|---|
 | GET | `/dashboard/today` | painel "hoje" (RN-044): contagens + listas resumidas |
-| GET | `/dashboard/monthly?month=` | previsto×recebido×atraso, evolução, recuperado pela régua (US-7.3) |
-| GET | `/reports/charges.csv?from=&to=` · `/reports/payments.csv` | exportações |
+| GET | `/dashboard/monthly?month=` | previsto×recebido×atraso, evolução 6m, recuperado pela régua (US-7.3). **Piso Grátis → 402 `trial-expired`** (doc 10 §2: piso tem só o painel "hoje") |
+| GET | `/reports/charges.csv?from=&to=` · `/reports/payments.csv` | exportações — **sem gate de plano** (portabilidade RN-053/LGPD, disponível até no piso) |
 | GET | `/billing/usage` | consumo do mês vs. franquia + excedente + aviso 80% (RN-050); plano, status, trial |
+| GET | `/billing/plans` | catálogo dos planos pagos (fonte única `PlanCatalog`) p/ a tela de Assinatura |
 | POST | `/billing/subscribe` | `{plan}` — ativa/troca o plano (pago → `status=active` + `first_paid_at`, RN-052; `gratis` → downgrade ao piso, RN-054). Owner. Cobrança financeira em si é externa/manual no beta (doc 10 §6) |
 
 ## 7. Webhooks INBOUND

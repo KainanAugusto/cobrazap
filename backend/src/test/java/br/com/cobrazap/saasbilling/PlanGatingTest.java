@@ -111,6 +111,26 @@ class PlanGatingTest {
     }
 
     @Test
+    void freeFloorBlocksMonthlyDashboardButNotCsvExport() {
+        String token = register("floorreport@gating.test");
+        forceStatus(tenantOf("floorreport@gating.test"), "free");
+
+        // doc 10 §2: piso tem só o painel "hoje" — visão mensal é recurso de trial/pago
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/v1/dashboard/monthly")
+                .then().statusCode(402)
+                .body("type", containsString("trial-expired"));
+        // …mas exportação NUNCA é bloqueada (portabilidade RN-053/LGPD)
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/v1/reports/charges.csv")
+                .then().statusCode(200);
+        // e o painel "hoje" segue disponível
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/v1/dashboard/today")
+                .then().statusCode(200);
+    }
+
+    @Test
     void freeFloorKeepsReadingOperationAvailable() {
         String token = register("floorop@gating.test");
         // cria um pagador ainda no trial (operação legada)

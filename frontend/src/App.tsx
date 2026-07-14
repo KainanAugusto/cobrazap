@@ -8,6 +8,9 @@ import LandingPage from './pages/Landing'
 import ChargesPage from './pages/Charges'
 import ConnectionsPage from './pages/Connections'
 import RepliesPage from './pages/Replies'
+import BillingPage from './pages/Billing'
+import ReportsPage from './pages/Reports'
+import PixAutoPage from './pages/PixAuto'
 
 type View = 'landing' | 'login' | 'register' | 'app'
 
@@ -164,6 +167,7 @@ function RegisterPage({ onDone, onLogin }: { onDone: () => void; onLogin: () => 
 }
 
 type Tab = 'hoje' | 'cobrancas' | 'pagadores' | 'planos' | 'importar' | 'conexoes' | 'respostas'
+  | 'assinatura' | 'relatorios' | 'pixauto'
 
 /** Badge do plano/estado no header — deriva do status do tenant, não do canal (RN-037/052/054). */
 function planBadge(me: Me): { text: string; tone: 'amber' | 'brand' } {
@@ -188,9 +192,16 @@ function Shell({ me, onLogout, onRefresh }: { me: Me; onLogout: () => void; onRe
     { key: 'pagadores', label: 'Pagadores' },
     { key: 'respostas', label: 'Respostas' },
     { key: 'planos', label: 'Planos' },
+    { key: 'relatorios', label: 'Relatórios' },
     ...(me.user.role !== 'staff'
-      ? [{ key: 'importar' as Tab, label: 'Importar' }, { key: 'conexoes' as Tab, label: 'Conexões' }]
+      ? [
+          { key: 'pixauto' as Tab, label: 'Pix Automático' },
+          { key: 'importar' as Tab, label: 'Importar' },
+          { key: 'conexoes' as Tab, label: 'Conexões' },
+        ]
       : []),
+    // Billing do SaaS é só do owner (RN-060: manager não mexe em billing)
+    ...(me.user.role === 'owner' ? [{ key: 'assinatura' as Tab, label: 'Assinatura' }] : []),
   ]
   const badge = planBadge(me)
 
@@ -237,6 +248,11 @@ function Shell({ me, onLogout, onRefresh }: { me: Me; onLogout: () => void; onRe
           <ConnectionsPage tenantStatus={me.tenant.status} sendChannel={me.tenant.send_channel}
             onChannelChanged={onRefresh} />
         )}
+        {tab === 'assinatura' && <BillingPage onChanged={onRefresh} />}
+        {tab === 'relatorios' && (
+          <ReportsPage onGoToBilling={me.user.role === 'owner' ? () => setTab('assinatura') : undefined} />
+        )}
+        {tab === 'pixauto' && <PixAutoPage />}
       </main>
     </div>
   )

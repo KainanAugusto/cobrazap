@@ -83,6 +83,8 @@ public class DunningMaterializer {
                             continue;
                         }
                         if (payer.waOptOut) {
+                            // TODO(v1.1-email-fallback): RN-033 — com e-mail cadastrado, migrar o
+                            //  passo para EmailSender e alertar o tenant no painel (doc 07 §3).
                             skippedOptOut++; // RN-033
                             continue;
                         }

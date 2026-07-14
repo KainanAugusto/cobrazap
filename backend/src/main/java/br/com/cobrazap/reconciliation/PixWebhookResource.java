@@ -99,6 +99,31 @@ public class PixWebhookResource {
     private static final Set<String> ASAAS_SETTLED_EVENTS = Set.of("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED");
     private static final Set<String> ASAAS_SETTLED_STATUS = Set.of("RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH");
 
+    /**
+     * Eventos de Pix Automático — recorrência e cobrança recorrente (doc 06 §7, RN-023/024).
+     * Grava o bruto SEMPRE (auditoria/reprocesso); o parse por PSP entra com o adapter real:
+     * TODO(sandbox-asaas): mapear eventos de ativação (→ pix_authorization.status='active'),
+     *  revogação (→ 'revoked' + contratos para modo manual + notificações, RN-024) e resultado
+     *  de débito (ok → PaymentIngest; falha final → charge 'overdue' + fallback régua, RN-023).
+     */
+    @POST
+    @Path("/pixauto")
+    public Response pixAutoEvent(@PathParam("psp") String psp,
+                                 @HeaderParam("asaas-access-token") String asaasToken,
+                                 String rawBody) {
+        if (!SUPPORTED.contains(psp)) {
+            record(psp, rawBody, null, "provider não suportado: " + psp);
+            return Response.ok(Map.of("received", true)).build();
+        }
+        String expected = asaasWebhookToken.filter(t -> !t.isBlank()).orElse(null);
+        if ("asaas".equals(psp) && expected != null && !expected.equals(asaasToken)) {
+            LOG.warn("webhook pixauto asaas rejeitado: token ausente/incorreto");
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        }
+        record(psp, rawBody, null, "pixauto: aguardando adapter real (evento bruto registrado)");
+        return Response.ok(Map.of("received", true)).build();
+    }
+
     /** Asaas: evento único {event, payment:{id,value,paymentDate,...}} — txid = payment id. */
     private List<PaymentIngestService.PixReceived> parseAsaas(JsonNode root) {
         JsonNode payment = root.path("payment");
