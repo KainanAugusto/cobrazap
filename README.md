@@ -1,93 +1,103 @@
+> 🇧🇷 [Leia em português](README.pt-BR.md)
+
 # CobraZap
 
-> **In English** — CobraZap is a recurring-billing automation platform for small businesses that charge monthly fees (gyms, schools, clinics, studios). It generates charges, issues Pix QR codes and runs a WhatsApp reminder cadence that stops as soon as a payment lands.
->
-> **Engineering highlights:** Quarkus 3.20 LTS on Java 21 · PostgreSQL 16 with Flyway · Redis 7 · idempotent charge engine (late fees, interest, manual settlement) · CSV/XLSX import with dry run, confirmation and 24-hour rollback · JWT auth with rotating refresh tokens · encrypted payment-provider credentials and idempotent webhooks · React 18 dashboard · Docker Compose and CI. Product and technical docs (in Portuguese) live in [`docs/`](docs/).
+Recurring-billing automation for businesses that collect periodic payments: it generates charges, issues Pix payment codes and sends WhatsApp reminders that stop as soon as the payment lands.
 
+**Case study:** https://kainan.site/projects/cobrazap
 
-> **Pare de correr atrás de quem deve. O CobraZap cobra por você — educadamente, no WhatsApp — e o dinheiro cai na conta sozinho.**
+![CobraZap charges list with fictional demo data](docs/screenshot.webp)
 
-**Plataforma de automação de cobrança recorrente via WhatsApp** para **qualquer negócio que recebe pagamentos periódicos** e hoje cobra na mão (academia, escola, clínica, curso, estúdio, coworking, prestador de serviço, condomínio, associação, igreja…). Vende **tempo e tranquilidade** (parar de lembrar, parar de constranger) além da receita recuperada. Produto **horizontal** (núcleo agnóstico de vertical; só o termo da cobrança muda — mensalidade/contribuição/taxa) com **entrada por cunha vertical**. Núcleo: adesão ao **Pix Automático**, fallback com QR Pix dinâmico, e **régua de cobrança automática no WhatsApp** — lembrete antes, cobrança no dia, insistência educada depois, recibo na hora do pagamento.
+## What it does
 
-**Começa grátis, sem conectar nada — 14 dias com tudo liberado**: ao cadastrar, o tenant entra num **trial de 14 dias** com o produto completo (sem cartão); a lista do dia já traz as mensagens prontas (nome, valor atualizado, Pix copia-e-cola) e a secretária envia cada uma em **2 cliques** pelo próprio WhatsApp (link `wa.me`). Ao fim do trial, assina um plano pago **ou** cai para um **piso Grátis permanente** (10 pagadores, envio assistido) — nunca para de operar. Os planos pagos ligam, de forma **opcional e self-service**, o envio automático (Cloud API) e o QR dinâmico/Pix Automático — mesma régua, mesmo motor, só troca o canal (docs 02 RN-037..039/052/054 e 03 E0).
+CobraZap is a standalone, self-service billing system for businesses that charge recurring fees and collect them by hand today (gyms, schools, clinics, courses, studios, coworking spaces, service providers, condominiums, associations, churches). The core is vertical-agnostic: only the name of the charge changes per segment (monthly fee, contribution, dues).
 
-**Produto 100% standalone e self-service**: o CobraZap é o sistema de cobrança do cliente (cadastro de alunos/contratos próprio, importação por planilha). Dependências opcionais dos planos pagos, todas conectáveis pelo próprio funcionário: **PSP Pix — Asaas (padrão, só API key, ~2 min; Efí opcional avançado)** e **WhatsApp Cloud API (opcional)**.
+- **Payers, plans and contracts** managed in the app, or imported from a spreadsheet.
+- **Charge engine** that generates each period's charges, applies late fees and interest, and handles one-off charges and manual settlement.
+- **Pix payments:** a locally generated static Pix code, with a dynamic Pix QR code through a payment provider (Asaas by default, Efí as an advanced option) and Pix Automático (recurring Pix debit) on the roadmap.
+- **WhatsApp reminder cadence:** a reminder before the due date, the charge on the due date, polite follow-ups afterward and a receipt once paid. The cadence stops when the payment arrives.
+- **Assisted sending:** the daily list comes with ready-to-send messages (name, updated amount, Pix copy-and-paste code), and staff send each one in two clicks from their own WhatsApp through a `wa.me` link. Automatic sending through the WhatsApp Cloud API is an optional upgrade that uses the same cadence and engine, only a different channel.
+- **Trial and free tier:** new accounts start a 14-day trial with everything enabled, then move to a paid plan or a permanent free tier, so they never stop operating.
 
-## Por que este produto
+## Engineering highlights
 
-- **Inadimplência é a dor nº 1 do negócio de mensalidade** — 15–30% de atraso é comum em academias e escolinhas; cobrar manualmente constrange e consome horas.
-- **Pix Automático mudou o jogo (2025/26)**: recorrência com débito automático sem convênio bancário e sem os 3–6% do cartão. Processadoras reportam crescimento de ~180% ao trimestre. A categoria "cobrança recorrente Pix-first" está sendo criada AGORA.
-- **Régua no WhatsApp funciona**: casos de mercado mostram reduções de mais de 50% na inadimplência com cobrança automatizada via WhatsApp + Pix.
-- Concorrentes (Asaas, Cora, Vindi) são plataformas financeiras genéricas que cobram por transação; sistemas verticais (de academia etc.) são caros e forçam troca de sistema. O CobraZap é a **camada de cobrança simples, com preço fixo**, para quem só quer receber em dia.
+- **Idempotent charge engine:** charge generation can run repeatedly without duplicating charges; late fees, interest, one-off charges and manual settlement are covered by business rules RN-010..015.
+- **Spreadsheet import with a safety net:** CSV/XLSX import runs as a dry run, then a confirmation step, and can be rolled back within 24 hours.
+- **Auth:** JWT access tokens with rotating refresh tokens, a `/me` endpoint and role-based access; passwords hashed with argon2id.
+- **Multi-tenant isolation** tested in CI (RN-061).
+- **Local Pix BR Code:** static EMV Pix code with CRC16, generated in the backend and shown in a preview for the owner to check (RN-039).
+- **Payment provider behind an interface:** a `PixProvider` SPI keeps the charge engine independent of the provider; provider credentials are stored encrypted (AES-256-GCM) and payment webhooks are idempotent, followed by reconciliation (RN-040).
+- **Payment-aware dunning:** the WhatsApp cadence stops when a payment is recorded (RN-031).
+- **Schema managed with Flyway** migrations on PostgreSQL 16.
+- **Four-container Docker Compose setup** (PostgreSQL, Redis, backend, frontend) and GitHub Actions CI.
 
-## Números-alvo (12 meses pós-lançamento)
+## Tech stack
 
-| Métrica | Meta |
-|---|---|
-| Clientes pagantes | 100 |
-| MRR | R$ 18.000+ |
-| Redução média de inadimplência dos clientes | ≥ 40% |
-| Churn mensal | < 3% |
-| Adesão Pix Automático (pagadores dos clientes) | ≥ 35% da base ativa |
+- **Backend:** Quarkus 3.20 LTS on Java 21, PostgreSQL 16 with Flyway, Redis 7
+- **Frontend:** React 18 + Vite + TypeScript + Tailwind CSS
+- **Integrations:** Asaas (Pix, default) / Efí (advanced), WhatsApp Cloud API (optional)
+- **Infra:** Docker Compose, deployed to a VPS; GitHub Actions
 
-## Documentação
+## Status
 
-| Doc | Conteúdo |
-|---|---|
-| [01 — Visão e estratégia](docs/01-visao-e-estrategia.md) | Problema, ICP, proposta de valor, estratégia free-first (§2.1), concorrência, KPIs, riscos |
-| [02 — Regras de negócio](docs/02-regras-de-negocio.md) | RN-xxx: contratos, geração de cobrança, Pix Automático, régua, canal assistido (D.1), conciliação |
-| [03 — Funcionalidades e MVP](docs/03-funcionalidades-e-mvp.md) | Épicos, user stories, critérios de aceite, corte Free (MVP-0)/MVP pago/v1.1/v2 |
-| [04 — Arquitetura e stack](docs/04-arquitetura-e-stack.md) | Componentes, motor de cobrança, fluxos, infra, custos |
-| [05 — Banco de dados](docs/05-banco-de-dados.md) | DDL PostgreSQL completo |
-| [06 — API](docs/06-api.md) | REST, webhooks (PSP/Meta), payloads |
-| [07 — Integrações](docs/07-integracoes.md) | Asaas (padrão)/Efí (avançado) — Pix Automático, WhatsApp (Cloud API/Evolution), e-mail |
-| [08 — Segurança e LGPD](docs/08-seguranca-e-lgpd.md) | Papéis LGPD, criptografia, webhooks assinados, retenção |
-| [09 — Plano de desenvolvimento](docs/09-plano-de-desenvolvimento.md) | Free no ar na semana 6, GA pago na 12, gates, testes, homologação PSP, DoD |
-| [10 — Precificação](docs/10-precificacao.md) | Plano Grátis (PLG) + pagos, unit economics, metas |
-| [11 — Go-to-market](docs/11-go-to-market.md) | PLG (canal nº 0), parcerias com contadores, playbook, beta |
+Phases 0–4 of the [implementation plan](docs/12-plano-de-implementacao.md) are done; phase 5 (Pix Automático and hardening for general availability) is in progress.
 
-| [12 — Plano de implementação](docs/12-plano-de-implementacao.md) | Fases de execução, status atual e registro do que foi implementado |
+| Phase | Scope | Status |
+|---|---|---|
+| 0. Foundation | Monorepo, Docker Compose (4 containers), CI, full Flyway schema, auth with 14-day trial and rotating refresh tokens | ✅ |
+| 1. Catalog and import | Payers, plans, contracts; CSV/XLSX import with dry run → confirmation → 24h rollback | ✅ |
+| 2. Charge engine and assisted sending | Idempotent charge generation, late fees and interest, one-off charges, manual settlement, static Pix BR Code, daily WhatsApp list via `wa.me` that stops on payment, "today" dashboard | ✅ |
+| 3. Pix provider | `PixProvider` SPI with a real `AsaasPixProvider` HTTP adapter (dynamic QR, reconciliation), AES-GCM encrypted credentials, idempotent webhooks; tested with WireMock | ✅ (sandbox certification pending) |
+| 4. Automatic WhatsApp cadence | `MetaCloudSender` (WhatsApp Cloud API), send window, opt-out, payment check right before each send, reply queue, assisted ↔ automatic channel switch | ✅ (Meta business verification pending) |
+| 5. Pix Automático and hardening | Delivered: LGPD export/anonymize, plan and usage billing, monthly dashboard and reports, CSV exports, Pix Automático enrollment flow, per-IP rate limiting. Waiting on external accounts: Pix Automático adapter, email provider | 🔨 |
 
-## Stack em uma linha
+## Running locally
 
-Quarkus 3.20 LTS (Java 21) + PostgreSQL 16 + Redis 7 + Asaas (Pix, padrão) / Efí (avançado) + WhatsApp Cloud API (opcional) + React 18 — deploy em VPS com Docker Compose.
+**Full stack (Docker):**
 
-## Como rodar
-
-**Ecossistema completo (Docker):**
 ```bash
-./scripts/gen-jwt-keys.sh        # uma vez: chaves de assinatura JWT (docker/secrets, fora do git)
+./scripts/gen-jwt-keys.sh        # once: JWT signing keys (docker/secrets, not in git)
 docker compose up --build        # PG 16 + Redis 7 + backend + frontend
-# → painel em http://localhost:8081
+# → dashboard at http://localhost:8081
 ```
 
-**Desenvolvimento:**
+**Development:**
+
 ```bash
-# backend (usa Dev Services, ou ./scripts/test-db.sh up se o Testcontainers não vir o Docker)
-cd backend && ./mvnw quarkus:dev        # API em :8080
+# backend (uses Dev Services, or ./scripts/test-db.sh up if Testcontainers can't see Docker)
+cd backend && ./mvnw quarkus:dev        # API on :8080
 
 # frontend
-cd frontend && npm install && npm run dev   # painel em :5173 (proxy /api → :8080)
+cd frontend && npm install && npm run dev   # dashboard on :5173 (proxies /api → :8080)
+```
 
-# testes do backend
+## Tests / CI
+
+```bash
 ./scripts/test-db.sh up && cd backend && ./mvnw test
 ```
 
-## Estado da implementação
+[`scripts/test-db.sh`](scripts/test-db.sh) starts a PostgreSQL 16 test container on `localhost:55432` for when Testcontainers can't reach Docker.
 
-Fase atual: **Fase 2 — núcleo (trial + piso Grátis) pronto** (ver [docs/12](docs/12-plano-de-implementacao.md)). Estratégia revisada: reverse trial (14d) + piso Grátis; PSP padrão Asaas (self-service); WhatsApp automático opcional.
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs two jobs on every push to `main` and on pull requests:
 
-| Área | Status |
+- **Backend:** the full Maven test suite (business rules, tenant isolation, import) against a PostgreSQL 16 service container.
+- **Frontend:** `npm ci` and `npm run build`, which includes the TypeScript type check.
+
+## Docs
+
+Product and technical docs are in Portuguese, in [`docs/`](docs/):
+
+| Doc | Contents |
 |---|---|
-| Monorepo + Docker Compose (4 containers) + CI | ✅ |
-| Schema completo (Flyway V1+V2, doc 05) | ✅ |
-| Auth: registro (trial 14d), login, refresh rotativo, `/me` (RN-052/054/060) | ✅ |
-| Catálogo: pagadores/planos/contratos (RN-001..006, RN-061) | ✅ |
-| Importação CSV/XLSX com simulação→confirmação→rollback 24h (US-2.2) | ✅ |
-| Motor de cobrança: geração idempotente, multa/juros, avulsa, baixa manual (RN-010..015) | ✅ |
-| Pix BR Code estático local com prévia de conferência (RN-039) | ✅ |
-| Régua assistida: lista do dia + wa.me + parada por pagamento (RN-030/031/037/038) | ✅ |
-| Painel "hoje" + telas Pagadores/Planos/Importar (RN-044) | ✅ |
-| Landing pública + CTAs de upgrade instrumentados (US-0.4) + aba Cobranças | ✅ |
-| PSP: conexão cifrada, QR dinâmico via SPI, webhook idempotente, reconciliação (RN-040) | 🔨 estrutura pronta — falta adapter HTTP `AsaasPixProvider` (só API key, self-service) + migração V3 |
-| Régua automática (Cloud API) e Pix Automático | Fases 4–5 |
+| [02 — Business rules](docs/02-regras-de-negocio.md) | RN-xxx: contracts, charge generation, Pix Automático, reminder cadence, assisted channel, reconciliation |
+| [03 — Features and MVP](docs/03-funcionalidades-e-mvp.md) | Epics, user stories, acceptance criteria, release scope |
+| [04 — Architecture and stack](docs/04-arquitetura-e-stack.md) | Components, charge engine, flows, infrastructure |
+| [05 — Database](docs/05-banco-de-dados.md) | Full PostgreSQL DDL |
+| [06 — API](docs/06-api.md) | REST, webhooks (payment provider/Meta), payloads |
+| [07 — Integrations](docs/07-integracoes.md) | Asaas (default)/Efí (advanced) Pix and Pix Automático, WhatsApp (Cloud API/Evolution), email |
+| [08 — Security and LGPD](docs/08-seguranca-e-lgpd.md) | LGPD (Brazil's data protection law) roles, encryption, signed webhooks, retention |
+| [09 — Development plan](docs/09-plano-de-desenvolvimento.md) | Milestones, gates, tests, payment-provider certification, definition of done |
+| [12 — Implementation plan](docs/12-plano-de-implementacao.md) | Execution phases, current status and a log of what was built |
+
+Product strategy, pricing and go-to-market docs (01, 10, 11) are also in [`docs/`](docs/).
