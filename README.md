@@ -1,5 +1,10 @@
 # CobraZap
 
+> **In English** — CobraZap is a recurring-billing automation platform for small businesses that charge monthly fees (gyms, schools, clinics, studios). It generates charges, issues Pix QR codes and runs a WhatsApp reminder cadence that stops as soon as a payment lands.
+>
+> **Engineering highlights:** Quarkus 3.20 LTS on Java 21 · PostgreSQL 16 with Flyway · Redis 7 · idempotent charge engine (late fees, interest, manual settlement) · CSV/XLSX import with dry run, confirmation and 24-hour rollback · JWT auth with rotating refresh tokens · encrypted payment-provider credentials and idempotent webhooks · React 18 dashboard · Docker Compose and CI. Product and technical docs (in Portuguese) live in [`docs/`](docs/).
+
+
 > **Pare de correr atrás de quem deve. O CobraZap cobra por você — educadamente, no WhatsApp — e o dinheiro cai na conta sozinho.**
 
 **Plataforma de automação de cobrança recorrente via WhatsApp** para **qualquer negócio que recebe pagamentos periódicos** e hoje cobra na mão (academia, escola, clínica, curso, estúdio, coworking, prestador de serviço, condomínio, associação, igreja…). Vende **tempo e tranquilidade** (parar de lembrar, parar de constranger) além da receita recuperada. Produto **horizontal** (núcleo agnóstico de vertical; só o termo da cobrança muda — mensalidade/contribuição/taxa) com **entrada por cunha vertical**. Núcleo: adesão ao **Pix Automático**, fallback com QR Pix dinâmico, e **régua de cobrança automática no WhatsApp** — lembrete antes, cobrança no dia, insistência educada depois, recibo na hora do pagamento.
