@@ -208,17 +208,17 @@ function Shell({ me, onLogout, onRefresh }: { me: Me; onLogout: () => void; onRe
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <div>
+        <div className="max-w-screen-2xl mx-auto px-3 py-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 min-w-0">
+            <div className="whitespace-nowrap">
               <span className="text-xl font-bold text-brand-600">Cobra</span>
               <span className="text-xl font-bold text-gray-800">Zap</span>
-              <span className="ml-3 text-sm text-gray-500">{me.tenant.name}</span>
+              <span className="ml-2 text-xs text-gray-500">{me.tenant.name}</span>
             </div>
-            <nav className="flex gap-1">
+            <nav className="flex flex-wrap">
               {tabs.map((t) => (
                 <button key={t.key} onClick={() => setTab(t.key)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
+                  className={`px-1.5 py-1.5 rounded-lg text-[13px] 2xl:text-sm font-medium whitespace-nowrap ${
                     tab === t.key ? 'bg-brand-50 text-brand-700' : 'text-gray-500 hover:text-gray-800'
                   }`}>
                   {t.label}
@@ -226,8 +226,8 @@ function Shell({ me, onLogout, onRefresh }: { me: Me; onLogout: () => void; onRe
               ))}
             </nav>
           </div>
-          <div className="flex items-center gap-4 text-sm">
-            <span className={`rounded-full px-3 py-1 font-medium ${
+          <div className="flex items-center gap-2 text-sm whitespace-nowrap">
+            <span className={`rounded-full px-2.5 py-1 font-medium ${
               badge.tone === 'amber' ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700'
             }`}>
               {badge.text}
@@ -237,7 +237,7 @@ function Shell({ me, onLogout, onRefresh }: { me: Me; onLogout: () => void; onRe
           </div>
         </div>
       </header>
-      <main className="max-w-5xl mx-auto px-4 py-8">
+      <main className="max-w-7xl mx-auto px-4 py-8">
         {tab === 'hoje' && <TodayPage me={me} onGoToConnections={() => setTab('conexoes')} />}
         {tab === 'cobrancas' && <ChargesPage />}
         {tab === 'pagadores' && <PayersPage tenantStatus={me.tenant.status} />}
